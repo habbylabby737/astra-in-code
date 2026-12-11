@@ -1,6 +1,14 @@
 import { Sky, COUNT } from './light.js';
 import { record, canMakeFilm } from './movie.js';
 
+// A visitor arriving from a sky keeps its word and notes on the return trip.
+// Fragments remain local to the browser, including when changing pages.
+if (new URLSearchParams(location.hash.slice(1)).has('sky')) {
+  for (const anchor of document.querySelectorAll('a[href="/"]')) {
+    anchor.hash = location.hash;
+    anchor.setAttribute('aria-label', 'Return to your sky');
+  }
+}
 const byId = (id) => document.getElementById(id);
 const canvas = byId('space'),
   pick = byId('file'),
@@ -27,6 +35,18 @@ let sky,
   canEncode = false,
   music,
   photoToken = 0;
+const path = [];
+let motif = 3,
+  previewing = false;
+const again = byId('again');
+function revise() {
+  if (movieURL && !writing && create.hidden) {
+    create.textContent = 'Remake film';
+    create.className = 'text';
+    create.hidden = !canEncode;
+    note('Save or replay the last film until you remake it.');
+  }
+}
 let ready = false,
   dirty = true,
   active = false,
@@ -41,6 +61,7 @@ function note(text) {
   status.textContent = text;
 }
 function showFilm(url, custom = false) {
+  previewing = custom;
   player.querySelector('track').track.mode = 'disabled';
   player.querySelector('track').hidden = custom;
   if (custom) player.querySelector('track').removeAttribute('src');
@@ -55,8 +76,12 @@ function clearFilm() {
   if (movieURL) URL.revokeObjectURL(movieURL);
   movieURL = null;
   save.removeAttribute('href');
+  again.hidden = true;
   byId('dl').removeAttribute('href');
 }
+again.onclick = () => {
+  if (movieURL && !writing) showFilm(movieURL, true);
+};
 byId('play').onclick = () => showFilm('film.mp4');
 byId('close').onclick = () => dialog.close();
 dialog.onclick = (e) => {
@@ -66,6 +91,7 @@ dialog.onclose = () => {
   player.pause();
   player.removeAttribute('src');
   player.load();
+  if (previewing && !save.hidden) save.focus({ preventScroll: true });
   dirty = true;
 };
 
@@ -82,7 +108,14 @@ function resize() {
   dirty = true;
 }
 function change(n) {
-  if (writing || !sky.clouds[n]) return;
+  if (writing || !ready || !sky.clouds[n]) return;
+  if (n !== 4) motif = n;
+  if (sky.clouds[4]) revise();
+  canvas.setAttribute(
+    'aria-label',
+    controls[n].textContent +
+      ' in starlight. Drag to scatter. Use the left and right arrow keys for shapes, or Space for a burst.',
+  );
   from = transition < 0.49 ? from : to;
   to = n;
   transition = reduced.matches || to === from ? 1 : 0;
@@ -100,7 +133,8 @@ function pointer(e) {
   dirty = true;
 }
 canvas.onpointerdown = (e) => {
-  if (writing) return;
+  if (writing || !ready) return;
+  revise();
   canvas.setPointerCapture(e.pointerId);
   active = true;
   pointer(e);
@@ -124,11 +158,15 @@ canvas.onpointerleave = () => {
 canvas.onkeydown = (e) => {
   if (['ArrowRight', 'ArrowLeft'].includes(e.key)) {
     e.preventDefault();
+    if (!ready || writing) return;
     const total = sky.clouds[4] ? 5 : 4;
     change((to + (e.key === 'ArrowLeft' ? total - 1 : 1)) % total);
   } else if (e.key === ' ' || e.key === 'Enter') {
     e.preventDefault();
+    if (writing || !ready) return;
+    revise();
     px = py = 0;
+    if (sky.clouds[4]) path.push([0, 0, 1]);
     force = 1;
     dirty = true;
   }
@@ -146,6 +184,10 @@ function frame(now) {
   force += ((active ? 1 : 0) - force) * (1 - Math.exp(-dt * (active ? 9 : 4.4)));
   rx += (aimX - rx) * (1 - Math.exp(-dt * 3.8));
   ry += (aimY - ry) * (1 - Math.exp(-dt * 3.8));
+  if (active && sky.clouds[4]) {
+    path.push([px, py, force]);
+    if (path.length > 240) path.shift();
+  }
   sky.render(clock, from, to, transition, [px, py, force, clock], [rx, ry], reduced.matches);
   dirty = false;
 }
@@ -204,10 +246,12 @@ async function photoCloud(file) {
     const z = clamp(light[j] * tone);
     const dust = Math.pow(random(), 16);
     const x = ((j % w) + random() - w / 2) * zoom + (random() - 0.5) * (0.007 + dust * 0.25);
-    const y = (h / 2 - Math.floor(j / w) - random()) * zoom + (random() - 0.5) * (0.007 + dust * 0.25);
+    const y =
+      (h / 2 - Math.floor(j / w) - random()) * zoom + (random() - 0.5) * (0.007 + dust * 0.25);
     const depth = (z - 0.51) * 0.47 + 0.06 * (random() - 0.5) + dust * (random() - 0.5) * 0.72;
     const heat = clamp((z - 0.43) * 2.6 + (rgba[j * 4] - rgba[j * 4 + 2]) * 0.0019);
-    const intensity = (0.086 + 0.54 * Math.pow(z, 0.94)) * (1 - 0.38 * dust) * (0.86 + 0.27 * random());
+    const intensity =
+      (0.086 + 0.54 * Math.pow(z, 0.94)) * (1 - 0.38 * dust) * (0.86 + 0.27 * random());
     const rgb = [0.29 + 0.98 * heat, 0.65 + 0.2 * heat, 1.32 - 0.75 * heat];
     point.setUint16(i * 8, Math.round((1.5 + x) * 21845), true);
     point.setUint16(i * 8 + 2, Math.round((1.5 + y) * 21845), true);
@@ -215,7 +259,9 @@ async function photoCloud(file) {
     for (let k = 0; k < 3; k++) array[i * 8 + 5 + k] = Math.round(255 * clamp(rgb[k] * intensity));
     angle[i] = 180 * Math.floor(Math.atan2(y, x) * 60) + 80 * Math.hypot(x, y) + random();
   }
-  const ordering = Uint32Array.from({ length: COUNT }, (_, i) => i).sort((a, b) => angle[a] - angle[b]);
+  const ordering = Uint32Array.from({ length: COUNT }, (_, i) => i).sort(
+    (a, b) => angle[a] - angle[b],
+  );
   const packed = new BigUint64Array(array.buffer);
   return packed.map((_, i) => packed[ordering[i]]).buffer;
 }
@@ -231,12 +277,17 @@ pick.onchange = async () => {
     if (id !== photoToken) return;
     hint.style.opacity = 0;
     sky.put(4, cloud);
-    controls[4].hidden = false;
+    controls[4].disabled = controls[4].hidden = false;
+    create.textContent = 'Make my film';
+    create.className = 'cta';
     change(4);
     choose.hidden = true;
     create.hidden = !canEncode;
     picture.hidden = reset.hidden = false;
-    byId('desc').textContent = 'Drag the stars apart, or save your portrait.';
+    byId('desc').textContent = canEncode
+      ? 'Drag to choreograph your film. Pick a shape to weave through your photo.'
+      : 'Drag to scatter the stars. Save a portrait or a sculpture.';
+    (canEncode ? create : picture).focus({ preventScroll: true });
     note(canEncode ? '' : 'This browser supports stills. Try a recent Chrome or Safari for video.');
   } catch (e) {
     note('Try a different photo in JPEG, PNG or WebP format.');
@@ -245,11 +296,14 @@ pick.onchange = async () => {
 reset.onclick = () => {
   if (writing) return;
   photoToken++;
+  path.length = 0;
+  motif = 3;
   clearFilm();
   sky.remove(4);
   from = to = 0;
   change(0);
   choose.hidden = false;
+  choose.focus({ preventScroll: true });
   create.hidden = picture.hidden = reset.hidden = save.hidden = controls[4].hidden = true;
   byId('desc').textContent = 'Turn a photo into a 6.3‑second film made of stars.';
   note('');
@@ -258,7 +312,7 @@ reset.onclick = () => {
 picture.onclick = () => {
   if (writing) return;
   sky.size(1440, 1800);
-  sky.render(0, 4, 4, 1, undefined, undefined, true, true);
+  sky.render(clock, to, to, 1, [px, py, force, clock], [rx, ry], reduced.matches, true);
   canvas.toBlob((blob) => {
     if (!blob) {
       note('Unable to save on this browser.');
@@ -274,18 +328,21 @@ picture.onclick = () => {
 };
 create.onclick = async () => {
   if (writing) return;
-  change(4);
+  active = false;
   writing = true;
   canvas.style.objectFit = 'contain';
-  const buttons = [...controls, create, reset, picture, byId('play')];
+  const buttons = [...controls, create, reset, picture, again, byId('play')];
   buttons.forEach((b) => (b.disabled = true));
   try {
     note('Preparing your film…');
-    const blob = await record(sky, music, (p) => note('Rendering on this device · ' + p + '%'));
+    const blob = await record(sky, music, (p) => note('Rendering on this device · ' + p + '%'), {
+      path: path.slice(),
+      motif,
+    });
     clearFilm();
     movieURL = URL.createObjectURL(blob);
     save.href = movieURL;
-    save.hidden = false;
+    save.hidden = again.hidden = false;
     create.hidden = true;
     note('Your film is ready.');
     showFilm(movieURL, true);
@@ -296,7 +353,7 @@ create.onclick = async () => {
     writing = false;
     canvas.style.objectFit = '';
     buttons.forEach((b) => (b.disabled = false));
-    from = to = 4;
+    from = to;
     transition = 1;
     resize();
   }
@@ -318,6 +375,7 @@ async function init() {
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       ready = false;
+      studioUnavailable();
       note('Graphics paused. Reload this page to restart.');
     });
     await Promise.all(
@@ -340,8 +398,16 @@ async function init() {
     choose.disabled = false;
   } catch (e) {
     console.error(e);
-    canvas.style.background = 'center / contain no-repeat url(preview.jpg)';
+    studioUnavailable();
     note('The interactive version needs WebGL 2 and a connection. You can still watch the film.');
   }
+}
+function studioUnavailable() {
+  ready = false;
+  canvas.tabIndex = -1;
+  canvas.style.background = 'center / contain no-repeat url(preview.jpg)';
+  canvas.setAttribute('aria-label', 'The tide road beneath a whale');
+  hint.hidden = byId('choices').hidden = byId('buttons').hidden = byId('local').hidden = true;
+  byId('desc').textContent = 'Watch the film or return to the tide road.';
 }
 init();

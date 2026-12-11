@@ -7,3 +7,6 @@ outputs/
 dist/
 node_modules/
 *.pyc
+.ruff_cache/
+.netlify/
+.openai/

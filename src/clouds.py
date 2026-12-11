@@ -56,7 +56,7 @@ def unique_sample(key, frame):
 if __name__ == "__main__":
     os.chdir(BASE)
     (BASE / "site/clouds").mkdir(parents=True, exist_ok=True)
-    for name, f in [("astra", 311), ("iris", 24), ("galaxy", 137), ("butterfly", 198)]:
+    for name, f in [("astra", 192), ("iris", 7), ("galaxy", 58), ("butterfly", 104)]:
         unique_sample(name, f)
     subprocess.run(
         [
@@ -67,9 +67,9 @@ if __name__ == "__main__":
             "error",
             "-y",
             "-ss",
-            "3.6",
+            "0",
             "-i",
-            "work/mix.wav",
+            "work/instrumental.wav",
             "-t",
             "6.3",
             "-af",

@@ -12,7 +12,7 @@ if __name__ == "__main__":
     os.chdir(BASE)
     for name in ("InstrumentSerif.ttf", "Italic.ttf", "InstrumentSerif-LICENSE.txt"):
         shutil.copyfile(BASE / "assets/fonts" / name, BASE / "site" / name)
-    with Image.open("work/frame-334.jpg") as image:
+    with Image.open("work/journey/576.jpg") as image:
         image.resize((640, 800)).save("site/preview.jpg", quality=85, optimize=True)
     with Image.open("work/frame-010.jpg") as image:
         image.crop((49, 75, 1031, 1057)).resize((96, 96)).save("site/icon.png")
@@ -28,6 +28,8 @@ if __name__ == "__main__":
             "scale=640:800",
             "-c:v",
             "libx264",
+            "-threads:v",
+            "1",
             "-preset",
             "fast",
             "-crf",

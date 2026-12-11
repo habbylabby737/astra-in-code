@@ -26,10 +26,10 @@ const W = 720,
   FRAMES = 189,
   MS = 6300;
 const SETTINGS = {
-  codec: 'avc1.42001f',
+  codec: 'avc1.420029',
   width: W,
   height: H,
-  bitrate: 6500000,
+  bitrate: 20700000,
   framerate: FPS,
   latencyMode: 'realtime',
   avc: { format: 'avc' },
@@ -169,7 +169,7 @@ export async function canMakeFilm() {
     return false;
   }
 }
-export async function record(sky, music, progress) {
+export async function record(sky, music, progress, { path, motif }) {
   const samples = [],
     keys = [];
   let conf, problem;
@@ -193,20 +193,28 @@ export async function record(sky, music, progress) {
     for (let k = 0; k < FRAMES; k++) {
       if (problem) throw problem;
       const t = k / FPS;
-      let a = 1,
-        b = 2,
-        u = (t - 0.63) / 0.85;
-      if (t > 1.83) {
-        a = 2;
-        b = 3;
-        u = (t - 1.83) / 0.83;
-      }
-      if (t > 3.17) {
-        a = 3;
-        b = 4;
-        u = (t - 3.17) / 1.36;
-      }
-      sky.render(t, a, b, Math.max(0, Math.min(1, u)), [0, 0, 0, 0], [0, 0], false, true);
+      // Gesture samples live for this page only. Stretch them over the first phrase.
+      const g = Math.max(0, Math.min(1, (t - 0.36) / 1.94)),
+        at = g * Math.max(0, path.length - 1),
+        j = Math.floor(at);
+      const sample = path[j]?.map((v, k) => v + (at - j) * ((path[j + 1]?.[k] ?? v) - v)) ?? [
+        1.6 * (g - 0.5),
+        0.46 * Math.sin(g * 5.9),
+        0.87,
+      ];
+      const [hx, hy, push] = sample;
+      const u = t < 3 ? (t - 1.31) / 1.26 : 1 - (t - 3.35) / 1.45;
+      const hand = [hx, hy, push * Math.pow(Math.sin(g * Math.PI), 0.74), t];
+      sky.render(
+        t,
+        4,
+        motif,
+        Math.max(0, Math.min(1, u)),
+        hand,
+        [Math.sin(t * 1.93) * 0.115, Math.sin(t * 2.2) * 0.054],
+        false,
+        true,
+      );
       const frame = new VideoFrame(sky.canvas, {
         timestamp: Math.round((k * 1e6) / FPS),
         duration: Math.round(1e6 / FPS),
