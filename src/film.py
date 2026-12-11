@@ -23,8 +23,8 @@ def main():
     parser.add_argument(
         "--width",
         type=int,
-        default=1620,
-        help="internal resolution before downsampling to 1080",
+        default=1920,
+        help="internal resolution of the Metal portrait before scaling to HD",
     )
     parser.add_argument(
         "--reuse", action="store_true", help="reuse the local seed and audio files"
@@ -57,7 +57,7 @@ def main():
         check=True,
     )
     n = round(DURATION * FPS)
-    if not Path("work/journey/576.jpg").exists() or not args.reuse:
+    if not Path("work/journey/1889.jpg").exists() or not args.reuse:
         subprocess.run(["node", "src/vista/record.cjs"], check=True)
     output = "outputs/Astra-6.3.mp4"
     if not args.stills:
@@ -76,7 +76,7 @@ def main():
                 "-pix_fmt",
                 "rgb24",
                 "-s",
-                "1080x1350",
+                "1920x1080",
                 "-r",
                 str(FPS),
                 "-i",
@@ -121,73 +121,107 @@ def main():
             ],
             stdin=subprocess.PIPE,
         )
-    stills = (
+    stills = [
         0,
-        10,
-        22,
-        33,
-        47,
-        68,
-        83,
-        94,
-        106,
+        30,
         120,
-        139,
-        159,
-        174,
-        189,
-        198,
-        217,
-        232,
-        248,
-        256,
-        270,
-        293,
-        306,
-        313,
-        324,
-        328,
-        334,
-        348,
-        370,
-        393,
-        408,
-        415,
-        422,
-        427,
-        449,
-        468,
-        490,
-        520,
-        543,
-        551,
-        557,
-        561,
-        564,
-        568,
-        571,
-        575,
-    )
+        160,
+        262,
+        360,
+        428,
+        504,
+        527,
+        621,
+        724,
+        768,
+        851,
+        933,
+        1029,
+        1086,
+        1144,
+        1192,
+        1267,
+        1327,
+        1334,
+        1335,
+        1354,
+        1381,
+        1434,
+        1464,
+        1497,
+        1513,
+        1524,
+        1549,
+        1564,
+        1591,
+        1629,
+        1640,
+        1652,
+        1669,
+        1658,
+        1714,
+        1831,
+        1889,
+    ]
     sha = hashlib.sha256()
-    step = 1
-    with subprocess.Popen(
-        ["work/render", str(w), "0", str(n), str(step)], stdout=subprocess.PIPE
-    ) as source:
-        for k in range(n):
+    # The transformation starts at 44.50, the face resolves at 50.80.
+    # The performance continues through the introduction.
+    source = None
+    for k in range(n):
+        if k == 1335:
+            match = Image.open("work/journey/1334.jpg").convert("RGB")
+            source = subprocess.Popen(
+                ["work/render", str(w), "1335", "1680", "1"], stdout=subprocess.PIPE
+            )
+        if 1335 <= k < 1680:
             raw = source.stdout.read(w * h * 4)
             if len(raw) != w * h * 4:
                 raise RuntimeError(f"Missing frame {k}")
-            if k not in stills and args.stills:
-                continue
-            frame = compose(Image.frombytes("RGBA", (w, h), raw).convert("RGB"), k)
-            if k in stills:
-                frame.save(f"work/frame-{k:03}.jpg", quality=96, subsampling=0)
-            if not args.stills:
-                rgb = frame.tobytes()
-                sha.update(rgb)
-                encoder.stdin.write(rgb)
-        if source.wait() != 0:
-            raise RuntimeError("Render failed")
+            if k == 1679 and source.wait() != 0:
+                raise RuntimeError("Metal render failed")
+            gate = Image.frombytes("RGBA", (w, h), raw)
+            h2 = round(w * 9 / 16)
+            y = (h - h2) // 2
+            frame = (
+                gate.crop((0, y, w, y + h2))
+                .convert("RGB")
+                .resize((1920, 1080), Image.Resampling.LANCZOS)
+            )
+        elif k in stills or not args.stills:
+            with Image.open(f"work/journey/{k}.jpg") as picture:
+                frame = picture.convert("RGB")
+        else:
+            continue
+        if 1335 <= k < 1346:
+            phase = (k - 1335) / 11
+            frame = Image.blend(match, frame, phase * phase * (3 - 2 * phase))
+        if 1662 <= k < 1680:
+            # The light in her eyes opens back onto the real-time sky.
+            with Image.open(f"work/journey/{k}.jpg") as picture:
+                a = (k - 1662) / 18
+                frame = Image.blend(frame, picture.convert("RGB"), a * a * (3 - 2 * a))
+        if args.stills and k not in stills:
+            continue
+        if frame.size != (1920, 1080):
+            raise RuntimeError("Wrong source size")
+        if not args.stills:
+            # Leave room for responsive captions in the live edition.
+            folder = Path("work/clean")
+            folder.mkdir(parents=True, exist_ok=True)
+            frame.resize((896, 504), Image.Resampling.LANCZOS).save(
+                folder / f"{k}.jpg", quality=98, subsampling=0
+            )
+        frame = compose(frame, k)
+        if k in stills:
+            folder = Path("work/frames")
+            folder.mkdir(parents=True, exist_ok=True)
+            frame.save(folder / f"{k:04}.jpg", quality=96, subsampling=0)
+        if not args.stills:
+            rgb = frame.tobytes()
+            sha.update(rgb)
+            encoder.stdin.write(rgb)
+            if k % 150 == 0:
+                print("Frame", k, flush=True)
     if not args.stills:
         encoder.stdin.close()
         if encoder.wait():

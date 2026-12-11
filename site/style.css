@@ -332,7 +332,8 @@ video {
   display: block;
   max-width: 96vw;
   max-height: 81svh;
-  aspect-ratio: 4/5;
+  width: min(96vw, 144svh);
+  height: auto;
   background: #040815;
 }
 #close {
@@ -651,4 +652,30 @@ video {
   header nav {
     gap: 12px;
   }
+}
+
+#choices button {
+  min-width: 28px;
+}
+@media (max-width: 350px) {
+  #choices {
+    gap: 9px;
+  }
+}
+
+body.writing #status {
+  position: fixed;
+  z-index: 5;
+  bottom: max(17px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 91vw;
+  border: 1px solid #ffffff3b;
+  padding: 12px 20px;
+  background: #060b17e8;
+  color: #fff3d9;
+  border-radius: 24px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }

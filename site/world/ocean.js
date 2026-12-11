@@ -1,7 +1,7 @@
 import * as T from './three.js';
+import { station } from './station.js';
 import { sky, surface, simple, texture } from './light.js';
 import { meadow } from './meadow.js';
-import { echoes } from './echo.js';
 import { orchard } from './orchard.js';
 import { lens } from './optics.js';
 import { pod, flock } from './pod.js';
@@ -21,6 +21,15 @@ export function world(canvas, offline = false) {
   const target = new T.WebGLRenderTarget(640, 360);
   const waves = Array.from({ length: 5 }, () => new T.Vector4(0, 0, -9, 0));
   const data = {
+    weather: 0,
+    spin: 0,
+    lamps: new T.Vector4(0, 0, 0, 0),
+    powered: 1,
+    send: 0,
+    reply: 0,
+    watch: 0,
+    film: 0,
+    focal: 0,
     growth: 0,
     blossom: 0,
     burst: 0,
@@ -65,6 +74,7 @@ export function world(canvas, offline = false) {
   water.rotation.x = -Math.PI / 2;
   scene.add(water);
   const lights = land(scene, u);
+  station(scene, u);
   glow(scene, u, lights);
   meadow(scene, u);
   const tree = orchard(scene, u);
@@ -83,6 +93,7 @@ export function world(canvas, offline = false) {
   }
   function draw(t, x = 0, y = 1.67, z = 12, yaw = 0, pitch = 0.081, roll = 0) {
     u.tick.value = t;
+    u.sun.value.set(0, 0.079 - 0.127 * u.timeOfDay.value, -1).normalize();
     whales.move(t);
     tree.update();
     camera.position.set(x, y, z);
@@ -111,6 +122,5 @@ export function world(canvas, offline = false) {
     renderer,
     scene,
     camera,
-    notes: offline ? null : echoes(scene, u),
   };
 }

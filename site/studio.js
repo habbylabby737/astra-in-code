@@ -3,10 +3,14 @@ import { record, canMakeFilm } from './movie.js';
 
 // A visitor arriving from a sky keeps its word and notes on the return trip.
 // Fragments remain local to the browser, including when changing pages.
-if (new URLSearchParams(location.hash.slice(1)).has('sky')) {
+const fromCoast = new URLSearchParams(location.hash.slice(1));
+if (fromCoast.has('sky') || fromCoast.has('notes')) {
   for (const anchor of document.querySelectorAll('a[href="/"]')) {
     anchor.hash = location.hash;
-    anchor.setAttribute('aria-label', 'Return to your sky');
+    anchor.setAttribute(
+      'aria-label',
+      fromCoast.has('sky') ? 'Return to your sky' : 'Return to your melody',
+    );
   }
 }
 const byId = (id) => document.getElementById(id);
@@ -69,6 +73,7 @@ function showFilm(url, custom = false) {
   player.src = url;
   byId('dl').hidden = !custom;
   if (custom) byId('dl').href = url;
+  if (!custom) player.querySelector('track').track.mode = 'showing';
   dialog.showModal();
   player.play().catch(() => {});
 }
@@ -133,7 +138,7 @@ function pointer(e) {
   dirty = true;
 }
 canvas.onpointerdown = (e) => {
-  if (writing || !ready) return;
+  if (writing || !ready || e.button !== 0) return;
   revise();
   canvas.setPointerCapture(e.pointerId);
   active = true;
@@ -223,15 +228,45 @@ async function photoCloud(file) {
       65025;
     mean += light[i] / light.length;
   }
-  const tone = 1 / Math.max(0.91, mean + 0.51);
+  // Separate relief from detail. A fine feature such as a pupil should
+  // change the brightness of the stars without punching a crater in the mesh.
+  const stride = w + 1,
+    integral = new Float64Array((h + 1) * stride);
+  for (let y = 0; y < h; y++) {
+    let line = 0;
+    for (let x = 0; x < w; x++) {
+      line += light[y * w + x];
+      integral[(y + 1) * stride + x + 1] = line + integral[y * stride + x + 1];
+    }
+  }
+  const average = (x, y, r) => {
+    const a = Math.max(0, x - r),
+      b = Math.min(w, x + r + 1),
+      c = Math.max(0, y - r),
+      d = Math.min(h, y + r + 1);
+    return (
+      (integral[d * stride + b] +
+        integral[c * stride + a] -
+        integral[c * stride + b] -
+        integral[d * stride + a]) /
+      ((b - a) * (d - c))
+    );
+  };
+  const radius = Math.max(3, Math.round(0.024 * Math.min(w, h)));
+  const relief = new Float32Array(w * h);
+  const tone = Math.min(1.62, 0.812 / (0.354 + mean));
   let sum = 0;
   for (let i = 0; i < light.length; i++) {
     const x = i % w,
       y = Math.floor(i / w),
-      b = light[i];
-    const edge = Math.abs(b - (light[i + 2] ?? b)) + Math.abs(b - (light[i + 2 * w] ?? b));
+      broad = average(x, y, radius),
+      local = average(x, y, 1),
+      edge = local - broad;
+    const b = clamp((0.38 * light[i] + 0.62 * local + 0.51 * edge) * tone);
+    light[i] = b;
+    relief[i] = broad * tone;
     const fade = clamp(Math.min(x, w - 1 - x, y, h - 1 - y) / (0.11 * Math.min(w, h)));
-    dist[i] = sum += 0.003 + fade * (Math.pow(b, 1.35) + 0.59 * edge);
+    dist[i] = sum += 0.002 + fade * (Math.pow(b, 0.94) + 0.21 * Math.abs(edge));
   }
   let seed = 631213;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -243,16 +278,17 @@ async function photoCloud(file) {
   for (let i = 0; i < COUNT; i++) {
     const target = (sum * (i + random())) / COUNT;
     while (j < dist.length - 1 && dist[j] < target) j++;
-    const z = clamp(light[j] * tone);
-    const dust = Math.pow(random(), 16);
-    const x = ((j % w) + random() - w / 2) * zoom + (random() - 0.5) * (0.007 + dust * 0.25);
+    const z = light[j];
+    const dust = Math.pow(random(), 23);
+    const x = ((j % w) + random() - w / 2) * zoom + (random() - 0.5) * (0.0026 + dust * 0.14);
     const y =
-      (h / 2 - Math.floor(j / w) - random()) * zoom + (random() - 0.5) * (0.007 + dust * 0.25);
-    const depth = (z - 0.51) * 0.47 + 0.06 * (random() - 0.5) + dust * (random() - 0.5) * 0.72;
-    const heat = clamp((z - 0.43) * 2.6 + (rgba[j * 4] - rgba[j * 4 + 2]) * 0.0019);
+      (h / 2 - Math.floor(j / w) - random()) * zoom + (random() - 0.5) * (0.0026 + dust * 0.14);
+    const depth =
+      (relief[j] - 0.46) * 0.337 + 0.043 * (random() - 0.5) + dust * (random() - 0.5) * 0.72;
+    const heat = clamp((z - 0.29) * 1.69 + (rgba[j * 4] - rgba[j * 4 + 2]) * 0.0014);
     const intensity =
-      (0.086 + 0.54 * Math.pow(z, 0.94)) * (1 - 0.38 * dust) * (0.86 + 0.27 * random());
-    const rgb = [0.29 + 0.98 * heat, 0.65 + 0.2 * heat, 1.32 - 0.75 * heat];
+      (0.127 + 0.543 * Math.pow(z, 0.81)) * (1 - 0.55 * dust) * (0.91 + 0.18 * random());
+    const rgb = [0.447 + 0.76 * heat, 0.723 + 0.139 * heat, 1.19 - 0.56 * heat];
     point.setUint16(i * 8, Math.round((1.5 + x) * 21845), true);
     point.setUint16(i * 8 + 2, Math.round((1.5 + y) * 21845), true);
     array[i * 8 + 4] = Math.round(127.5 + 78 * depth);
@@ -334,6 +370,7 @@ create.onclick = async () => {
   const buttons = [...controls, create, reset, picture, again, byId('play')];
   buttons.forEach((b) => (b.disabled = true));
   try {
+    document.body.classList.add('writing');
     note('Preparing your film…');
     const blob = await record(sky, music, (p) => note('Rendering on this device · ' + p + '%'), {
       path: path.slice(),
@@ -350,6 +387,7 @@ create.onclick = async () => {
     console.error(e);
     note('The video encoder stopped. Try saving a still or using another browser.');
   } finally {
+    document.body.classList.remove('writing');
     writing = false;
     canvas.style.objectFit = '';
     buttons.forEach((b) => (b.disabled = false));

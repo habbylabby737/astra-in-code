@@ -5,7 +5,8 @@ const fs = require('node:fs'),
   http = require('node:http');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../../site'),
-  dest = path.resolve(__dirname, '../../work/journey');
+  test = process.argv.includes('--boards'),
+  dest = path.resolve(__dirname, test ? '../../work/v3' : '../../work/journey');
 const server = http.createServer((req, res) => {
   const name = req.url.split('?')[0];
   if (name === '/') {
@@ -43,20 +44,25 @@ async function main() {
       if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text());
     });
     await p.goto('http://127.0.0.1:' + server.address().port + '/');
-    await p.evaluate(async () => {
+    await p.evaluate(async (test) => {
       const { world } = await import('/world/ocean.js'),
         { shot } = await import('/world/shot.js');
       const canvas = document.querySelector('canvas'),
         lens = world(canvas, true);
-      lens.resize(1080, 1350);
+      lens.resize(test ? 928 : 1920, test ? 522 : 1080);
       window.picture = (k) => {
-        shot(lens, k / 30, k !== 576);
-        return canvas.toDataURL('image/jpeg', 0.992).split(',')[1];
+        shot(lens, k / 30);
+        return canvas.toDataURL('image/jpeg', 0.977).split(',')[1];
       };
-    });
-    for (let i = 408; i <= 576; i++) {
+    }, test);
+    const series = test
+      ? process.argv.slice(3).map((n) => Math.round(Number(n) * 30))
+      : Array.from({ length: 1890 }, (_, i) => i).filter((i) => i < 1335 || i >= 1629);
+    for (let i of series) {
+      if (!test && process.argv.includes('--resume') && fs.existsSync(path.join(dest, i + '.jpg')))
+        continue;
       const jpg = await p.evaluate((k) => window.picture(k), i);
-      if (!jpg || errors.length) throw Error(errors.join('\n').slice(0, 1000));
+      if (!jpg || errors.length) throw Error(errors.join('\n').slice(0, 2000));
       fs.writeFileSync(path.join(dest, i + '.jpg'), Buffer.from(jpg, 'base64'));
       if (i % 30 === 0) console.log(i);
     }

@@ -4,6 +4,7 @@ const tau = Math.PI * 2;
 export function meadow(scene, u) {
   const { sin, cos, pow } = Math,
     r = random(403),
+    botanical = random(763003),
     v = [],
     uv = [],
     indices = [];
@@ -12,7 +13,7 @@ export function meadow(scene, u) {
     uv.push(h, t, b);
     return v.length / 3 - 1;
   };
-  // Dense tufts, leaves, and six folded petals per bloom. Each stem is anchored.
+  // Each bloom has its own aspect, tilt, arch and petal count.
   for (let i = 0; i < 3760; i++) {
     let x = (1.58 + r() * 10) * (i % 2 ? 1 : -1),
       z = 19 - 19 * r();
@@ -23,6 +24,7 @@ export function meadow(scene, u) {
       Math.abs(x) < 1.96 + 0.29 * sin(z * 1.4)
     )
       continue;
+    if (Math.hypot(x + 2.3, z - 17.66) < 2.89 || Math.hypot(x + 10.2, z - 18.75) < 1.89) continue;
     const y = -0.036;
     const size = 0.41 + habitat * 0.51 + 0.27 * r();
     let bright = r();
@@ -64,57 +66,101 @@ export function meadow(scene, u) {
       tx = x + stem * cos(fa),
       tz = z + stem * sin(fa),
       fy = y + h;
-    let k = pt(x - 0.014, y, z, 0, 0, bright);
-    pt(x + 0.014, y, z, 0, 0, bright);
-    pt(tx, fy, tz, 1, 1, bright);
-    indices.push(k, k + 1, k + 2);
-    let width = 0.038 + 0.07 * r(),
-      kind = r() > 0.18 ? 1 : 2;
-    for (let j = 0; j < 6; j++) {
-      let a = fa + (tau * j) / 6,
-        dx = cos(a) * width,
-        dz = sin(a) * width,
-        b = 0.29 + 0.63 * r();
-      const i = pt(tx, fy, tz, 1, kind, bright);
-      pt(
-        tx + dx * 0.78 + dz * 0.42,
-        fy + width * b,
-        tz + dz * 0.78 - dx * 0.42,
-        1,
-        kind + 0.34,
-        bright,
-      );
-      pt(tx + dx * 1.07, fy + width * (0.21 + b), tz + dz * 1.07, 1, kind + 0.81, bright);
-      pt(
-        tx + dx * 0.78 - dz * 0.42,
-        fy + width * b,
-        tz + dz * 0.78 + dx * 0.42,
-        1,
-        kind + 0.34,
-        bright,
-      );
-      indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
+    for (let j = 0; j < 2; j++) {
+      const dx = j === 0 ? 0.008 : 0,
+        dz = j === 1 ? 0.008 : 0;
+      const k = pt(x - dx, y, z - dz, 0, 0, bright);
+      pt(x + dx, y, z + dz, 0, 0, bright);
+      pt(tx + dx * 0.46, fy, tz + dz * 0.46, 1, 0, bright);
+      pt(tx - dx * 0.46, fy, tz - dz * 0.46, 1, 0, bright);
+      indices.push(k, k + 1, k + 2, k, k + 2, k + 3);
     }
+    let width = 0.049 + 0.078 * r(),
+      kind = r() > 0.18 ? 1 : 2;
+    const petals = 5 + Math.floor(3 * botanical()),
+      tilt = botanical() * 1.03,
+      cup = 0.19 + botanical() * 0.61,
+      arch = 0.19 + 0.36 * botanical();
+    // The local y axis is the flower's normal. The outer edge rolls back
+    // while a central vein and two ribs catch the evening light.
+    function bud(x, y, z, type) {
+      const d = x * cos(tilt) - y * sin(tilt),
+        h = x * sin(tilt) + y * cos(tilt);
+      return pt(
+        tx + width * (d * cos(fa) - z * sin(fa)),
+        fy + width * h,
+        tz + width * (d * sin(fa) + z * cos(fa)),
+        1,
+        type,
+        bright,
+      );
+    }
+    const centre = bud(0, 0.3, 0, 3.1);
+    for (let j = 0; j < petals; j++) {
+      const a = (tau * j) / petals,
+        dx = cos(a),
+        dz = sin(a),
+        w = 0.28 + botanical() * 0.16;
+      const len = 0.87 + botanical() * 0.31,
+        curve = cup + 0.06 * botanical();
+      const start = bud(0.088 * dx, 0.08, 0.088 * dz, kind + 0.01);
+      const fine = Math.abs(x) < 6.4 && z < 12;
+      const rows = fine ? 7 : 4,
+        cols = fine ? 6 : 3;
+      let last;
+      for (let row = 1; row <= rows; row++) {
+        const t = Math.sin((0.5 * Math.PI * row) / (rows + 0.26)),
+          offset = w * Math.sqrt(Math.max(0, 1 - (t * 2 - 1) ** 2)) * (0.5 + 0.64 * t);
+        const h = (curve * t + arch * t * t - 0.247 * t ** 4) * len;
+        let first;
+        for (let col = 0; col <= cols; col++) {
+          const side = (col * 2) / cols - 1,
+            rib = side ** 2;
+          const rad = len * t - 0.128 * rib * t + 0.016 * Math.sin(side * 6.28) * t * t;
+          const p = bud(
+            dx * rad - dz * side * offset,
+            h + rib * offset * 0.29 + 0.021 * t * Math.cos(8 * side),
+            dz * rad + dx * side * offset,
+            kind + t * 0.78 + 0.064 * rib,
+          );
+          if (!col) {
+            first = p;
+            continue;
+          }
+          if (row === 1) indices.push(start, p - 1, p);
+          else {
+            const b = last + col - 1;
+            indices.push(b, b + 1, p, b, p, p - 1);
+          }
+        }
+        last = first;
+      }
+      const anther = bud(0.238 * dx, 0.19, 0.238 * dz, 3.72);
+      const rim = bud(0.238 * cos(a + tau / petals), 0.19, 0.238 * sin(a + tau / petals), 3.72);
+      indices.push(centre, anther, rim);
+    }
+    for (let j = 0; j < 6; j++) r(); // Preserve the grass seed independently of flower detail.
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(v, 3));
   g.setAttribute('style', new T.Float32BufferAttribute(uv, 3));
   g.setIndex(indices);
+  g.computeVertexNormals();
   const m = new T.Mesh(
     g,
     new T.ShaderMaterial({
       uniforms: u,
       side: T.DoubleSide,
-      vertexShader: `uniform float tick;attribute vec3 style; varying vec3 pos,shade;
+      vertexShader: `uniform float tick;attribute vec3 style; varying vec3 pos,shade,petalNormal;
   void main(){
-   pos=position;shade=style;
+   pos=position;shade=style;petalNormal=normal;
    float wind=.16*sin(.83*pos.x+1.32*pos.z+tick*1.3)+.057*sin(3.8*pos.x-1.32*pos.z+tick*2.);
    pos.x+=(.11+wind)*pow(style.x,1.45);pos.y-=.057*style.x*wind;
    gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
   }`,
       fragmentShader:
         common +
-        `varying vec3 shade;
+        `varying vec3 shade,petalNormal;
   void main(){
    float e=shade.x,b=shade.z;
    float gust=.5+.5*sin(pos.x*.88+pos.z*2.3+tick*.91);
@@ -122,8 +168,18 @@ export function meadow(scene, u) {
    c+=vec3(.69,.31,.083)*pow(e,3.)*pow(b,2.)*(.37+gust);
    c+=pow(e,6.)*pow(1.-b,4.)*accent*.54;
    if(shade.y>=1.){
-    vec3 tip=shade.y>=2.?vec3(1.,.499,.176):mix(accent,vec3(1.,.84,.68),b);
-    c=tip*(.74+.52*gust+.29*b-.45*fract(shade.y));
+    vec3 n=normalize(petalNormal);
+    float light=abs(dot(n,normalize(sun+vec3(.18,.38,.16))));
+    float petal=fract(shade.y);
+    vec3 tip=shade.y>=2.?mix(vec3(.89,.18,.061),vec3(1.,.72,.23),b):
+      mix(mix(accent,vec3(.36,.46,.91),.35),vec3(1.,.91,.83),b);
+    float edge=smoothstep(.63,.86,petal);
+    c=mix(vec3(.321,.123,.051),tip,smoothstep(.08,.41,petal));
+    float stripes=noise2(vec2(petal*10.,shade.z*238.));
+    c*=.42+.37*light+.17*gust+.29*edge+.17*stripes;
+    c+=tip*pow(1.-abs(dot(n,normalize(cameraPosition-pos))),4.)*.184;
+    c+=pow(light,5.)*vec3(.41,.27,.142);
+    if(shade.y>3.)c=mix(vec3(1.64,1.12,.26),vec3(.79,.22,.042),petal);
    }
    gl_FragColor=vec4(haze(c,pos),1.);
   }`,

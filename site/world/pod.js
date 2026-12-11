@@ -20,8 +20,17 @@ const stations = [
   [0.72, 0.041, 0.064, 0.043],
   [0.78, 0.029, 0.05, 0.035],
   [0.86, 0.021, 0.04, 0.028],
-  [0.94, 0.014, 0.027, 0.019],
-  [1, 0.021, 0.013, 0.01],
+  // The peduncle opens into a single crescent. Every ring is connected
+  // across the two lobes, with a small notch at the trailing edge.
+  [0.881, 0.024, 0.035, 0.026],
+  [0.899, 0.036, 0.028, 0.021],
+  [0.916, 0.092, 0.021, 0.017],
+  [0.931, 0.16, 0.017, 0.016],
+  [0.952, 0.212, 0.014, 0.013],
+  [0.961, 0.218, 0.012, 0.011],
+  [0.971, 0.206, 0.009, 0.009],
+  [0.986, 0.109, 0.005, 0.005],
+  [1, 0.00001, 0.00015, 0.00015],
 ];
 function curve(t, j) {
   let k = 0;
@@ -51,7 +60,7 @@ function shape() {
         }
       }
   }
-  grid(112, 96, 0, (a, b) => {
+  grid(244, 154, 0, (a, b) => {
     let d = cos(b * tau),
       s = sin(b * tau),
       l = curve(a, 1);
@@ -60,43 +69,46 @@ function shape() {
     let mouth = 1 - min(1, max(0, (a - 0.18) * 16));
     const cut = mouth * Math.exp(-(((min(b, 1 - b) - seam) * 235) ** 2));
     let ribs = pow(max(0, -d), 0.36) * 0.0017 * sin(26 * b * tau) * max(0, 1 - 1.86 * a);
-    return [a - 0.43, y + ribs + 0.014 * (0.37 - a), s * (l + ribs) * (1 - 0.049 * cut)];
+    const z = s * (l + ribs) * (1 - 0.049 * cut);
+    const span = abs(z) / 0.218,
+      sweep = span * span * (0.112 + 0.031 * span) - 0.026 * sin(PI * span);
+    const spread = T.MathUtils.smoothstep(a, 0.881, 0.959);
+    const h = y + ribs + 0.014 * (0.37 - a);
+    const socket = Math.hypot((a - 0.208) / 0.01, (h - 0.001) / 0.0068);
+    return [
+      a - 0.43 + sweep - spread * 0.028 * Math.exp(-span * 20),
+      h + 0.009 * span + 0.011 * spread,
+      z +
+        Math.sign(z) *
+          (0.002 * Math.exp(-(((socket - 1.61) * 2.38) ** 2)) -
+            0.0052 * Math.exp(-((socket * 1.21) ** 2))),
+    ];
   });
   for (let side of [-1, 1]) {
-    grid(48, 18, 1, (u, v) => {
+    grid(82, 64, 1, (u, v) => {
       let a = v * tau;
-      let w = pow(sin(PI * u), 0.54) * (0.052 - 0.021 * u);
+      let w = pow(sin(PI * u), 0.54) * (0.063 - 0.032 * u) + 0.029 * Math.exp(-((u / 0.22) ** 2));
       return [
-        -0.165 + 0.196 * u + w * cos(a) + 0.012 * sin(9 * u),
-        -0.015 - 0.126 * u + 0.023 * sin(5 * u) + w * 0.27 * sin(a),
-        side * (0.085 + 0.254 * u + 0.012 * cos(a)),
+        -0.157 + 0.188 * u + w * cos(a) + 0.012 * sin(9 * u),
+        -0.028 - 0.151 * u + 0.023 * sin(5 * u) + w * (0.27 + 0.39 * Math.exp(-u * 5.7)) * sin(a),
+        side * (0.061 + 0.28 * u + 0.02 * cos(a) * (1 - u)),
       ];
     });
-    grid(42, 18, 2, (u, v) => {
-      let a = v * tau,
-        b = sqrt(1 - u),
-        edge = 0.053 * b * (1 + 0.31 * sin(PI * 1.58 * u));
-      return [
-        0.553 + 0.092 * u * u - 0.036 * sin(PI * 1.35 * u) + edge * cos(a),
-        0.013 * u + 0.015 * sin(a) * b,
-        side * (0.216 * u),
-      ];
-    });
-    grid(12, 10, 3, (u, v) => {
+    grid(24, 24, 3, (u, v) => {
       let a = v * tau;
       return [
-        0.19 + 0.059 * u + 0.036 * (1 - u) * cos(a),
-        0.081 + 0.047 * u,
-        0.009 * (1 - u) * sin(a),
+        0.19 + 0.062 * (1 - cos(u * 1.57)) + 0.043 * (1 - u) ** 1.44 * cos(a),
+        0.072 + 0.055 * sin(u * 1.57),
+        0.012 * (1 - u) * sin(a),
       ];
     });
-    grid(22, 28, 4, (u, v) => {
+    grid(48, 64, 4, (u, v) => {
       let a = u * PI,
         b = v * tau;
       return [
         -0.222 + 0.01 * cos(a),
         0.001 + 0.0068 * sin(a) * cos(b),
-        side * (0.114 + 0.0053 * sin(b) * sin(a)),
+        side * (0.1154 + 0.00434 * sin(b) * sin(a)),
       ];
     });
   }
@@ -109,7 +121,7 @@ function shape() {
 }
 const whaleVert = `
  attribute vec3 traits;
- uniform float tick,when,chord;
+ uniform float tick,when,chord, watch;
  varying vec3 pos,norm,mark,local;
  void main(){
    vec3 p=position;
@@ -117,14 +129,22 @@ const whaleVert = `
    float wave=tick*1.04+when-4.55*x;
    if(traits.z==1.) {
      float b=traits.x*traits.x;
-     p.y+=b*(.125*sin(tick*.86+when-2.*x)+.087);
+     p.y+=b*((.096*sin(tick*.86+when-2.*x)+.082)*(1.-.86*smoothstep(35.,37.6,watch)*(1.-smoothstep(41.86,43.9,watch))));
      p.x+=.04*b*cos(wave);
    }
-   if(traits.z==2.)p.y+=.058*traits.x*cos(wave);
+   if(traits.z==0. && traits.x>.88){
+      float flex=abs(p.z)/.218;
+      p.y+=.056*flex*flex*cos(wave);
+   }
    float bend=.217*pow(clamp((x-.17)*1.23,0.,1.),2.);
    p.y+=sin(wave)*bend+.024*sin(wave+.7);
    p.z+=.41*bend*cos(.67*wave);
-   norm=normalize(mat3(modelMatrix)*normal);
+   vec3 surface=normal;
+   // Carry the normal with the displacement gradient of the spine.
+   float slope=.657*max(0.,x-.17)*sin(wave)-4.55*bend*cos(wave);
+   surface.x-=.81*surface.y*slope;
+   if(traits.z==1.)surface.z-=surface.y*sign(p.z)*(.128+.42*traits.x)*sin(tick*.86+when-2.*x);
+   norm=normalize(mat3(modelMatrix)*surface);
    mark=traits; local=position;
    vec4 world=modelMatrix*vec4(p,1.);
    pos=world.xyz;
@@ -133,7 +153,16 @@ const whaleVert = `
 const whaleFrag =
   common +
   `
+ uniform vec4 lamps;
  varying vec3 norm,local,mark;
+ // A feathered disk stays round even where the skin stretches in a close-up.
+ float dotField(vec2 point, float salt) {
+   vec2 cell=floor(point);
+   vec3 rand=texture2D(noiseMap,(cell+vec2(.5+salt,.5))/256.).xyz;
+   vec2 offset=fract(point)-.5-(rand.xy-.5)*.55;
+   float width=.032+.082*rand.g;
+   return smoothstep(.65,.95,rand.z)*exp(-dot(offset,offset)/sq(width));
+ }
  void main(){
    vec3 V=normalize(cameraPosition-pos),N=normalize(norm);
    if(dot(N,V)<0.)N=-N;
@@ -141,6 +170,18 @@ const whaleFrag =
    float a=mark.x,v=mark.y,kind=mark.z;
    vec2 uv=vec2(local.x*1.16+local.z*.38,local.y+local.z*.152);
    float sea=hills(uv*22.);
+   vec2 around=(local.xy-vec2(-.222,.001))/vec2(.010,.0068);
+   float rEye=length(around);
+   // Open the orbital socket under the cornea. The aperture must clear
+   // the bright iris when viewed from either side, even on a moving head.
+   if(kind<.5 && rEye<.966)discard;
+   float lid=1.-.96*exp(-sq((watch-42.88)/(watch<42.88?.097:.192)));
+   float crease=hills(around*vec2(1.36,3.7)+1.98);
+   float grain=hills(around*13.22+crease*.29);
+   float wrinkle=sin(rEye*18.-6.61*crease)+.31*sin(rEye*63.+grain);
+   float lidShape=.766*sqrt(sat(1.-sq(around.x)))+.044;
+   float lineId=around.y+.092*around.x+.186*(1.-around.x*around.x)*(1.-lid);
+   float cut=abs(lineId)-lid*lidShape;
    float scar=noise2(uv*316.);
    vec3 base=mix(vec3(.014,.026,.069),vec3(.062,.168,.252),sea);
    base*=.82+.36*scar;
@@ -153,8 +194,8 @@ const whaleFrag =
     belly=max(edge*.8,belly);
    }
    vec3 c=mix(base,vec3(.276,.49,.544)*(.35+.54*sea)*pleat,belly);
-   float speckle=noise2(uv*122.+sea*.64);
-   float freckles=pow(sat((speckle-.774)*4.58),2.);
+   vec2 skinUV=uv*75.+vec2(.31*sea,.25*scar);
+   float freckles=dotField(skinUV,1.)+.52*dotField(rot*skinUV*1.68,92.);
    float vein=exp(-abs(sea-.46)*56.)*pow(noise2(uv*11.),2.);
    c+=accent*(.83*freckles+.17*vein)*(.42+chord);
    c+=vec3(.04,.22,.493)*max(0.,N.y);
@@ -165,30 +206,118 @@ const whaleFrag =
      float mouth=abs(min(v,1.-v)-(.243-.06*a));
      c*=1.-.9*exp(-mouth*435.)*(1.-smoothstep(.18,.24,a));
      float row=local.y+.038*sin(10.*local.x)-.006*sin(43.*local.x);
-     float pearls=exp(-abs(row)*296.)*pow(.5+.5*cos(local.x*284.),6.);
+     float pearls=exp(-abs(row)*296.)*pow(.5+.5*cos(local.x*284.),6.)*(1.-smoothstep(.81,.912,a));
      c+=accent*pearls*(1.22+chord);
+     for(int j=0;j<4;j++){
+       vec2 q=local.xy-vec2(-.158+.067*float(j),.043+.009*sin(float(j)*1.75));
+       float rad=length(q);
+       vec3 key=accent*(.18+1.35*max(-lamps[j],0.));
+       c+=key*(exp(-rad*54.)+2.5*exp(-sq(rad/.0063)));
+       c+=key*exp(-sq((rad-.012)/.003))*(.37+.2*scar);
+     }
+   }
+   if (kind<.5 && a>.886) {
+      float lobes=abs(local.z)/.218;
+      float dorsal=pow(.5+.5*cos(abs(local.z)*316.+a*9.+sea*1.8),5.);
+      c+=accent*(.21*dorsal+.29*freckles+.14*lobes+.13*f)*smoothstep(.006,.097,abs(local.z));
+      c/=1.+smoothstep(.886,.954,a)*.32*c;
+   }
+   if(kind<.5 && rEye<15.){
+     float detail=1.-smoothstep(3.,14.,rEye);
+     c*=1.-.48*detail;
+     c+=vec3(.047,.109,.146)*detail*grain;
+     c*=1.+detail*((grain-.476)*.54+.113*wrinkle+.24*(crease-.59));
+     c+=vec3(.25,.415,.517)*detail*pow(noise2(around*78.),11.)*.155;
+     c+=vec3(.12,.32,.4)*pow(sat(.72*grain+.48*crease),4.)*detail;
+     c+=vec3(.48,.321,.159)*exp(-abs(rEye-1.03)*2.7)*.29;
+     c*=1.-.62*exp(-sq((rEye-1.04)/.318));
+     c+=vec3(.124,.205,.208)*(.41+grain)*exp(-sq((rEye-1.37)/.187));
    }
    if(kind>3.5){
      // Amber iris beneath a curved, sky-reflecting cornea.
-     vec2 eye=(local.xy-vec2(-.222,.001))/vec2(.010,.0068);
-     float radial=length(eye), theta=atan(eye.y,eye.x);
-     float fibre=.76+.22*sin(41.*theta+.2*sin(51.*radial));
-     float iris=smoothstep(.23,.38,radial)*(1.-smoothstep(.65,.88,radial));
-     c=vec3(.019,.031,.057)+vec3(.96,.51,.115)*fibre*iris;
-     c+=vec3(.061,.18,.29)*smoothstep(.03,.6,eye.y);
-     c+=vec3(1.8,2.1,2.4)*exp(-sq(length(eye-vec2(-.27,.24))/.152));
-     c+=vec3(.96,.77,.55)*exp(-sq(length(eye-vec2(.32,-.37))/.111));
-     c+=vec3(.02,.09,.12)*pow(f,3.);
+     float glance=.206*(1.-smoothstep(41.24,41.62,watch))+.031*sin(tick*3.71);
+     vec2 eye=around+vec2(glance,-.021+.055*sin(tick*2.9));
+     float radial=length(eye),theta=atan(eye.y,eye.x);
+     float curl=theta+.026*sin(5.*theta+radial*3.)+.013*sin(12.*theta-radial*4.);
+     float fibre=.56+.212*sin(61.*curl+.46*sin(31.*radial))+.19*sin(139.*curl+.09*sin(44.*radial))+.19*noise2(eye*80.);
+     float pupil=.279+.14*smoothstep(41.,42.3,watch)-.13*smoothstep(42.97,44.45,watch);
+     fibre+=.336*exp(-sq((radial-pupil-.051)/.055));
+     float iris=smoothstep(pupil,pupil+.05,radial)*(1.-smoothstep(.52,.81,radial));
+     c=vec3(.009,.017,.048)+vec3(.91,.457,.103)*fibre*iris;
+     c+=vec3(.056,.159,.228)*smoothstep(.03,.6,eye.y);
+     // The coast bends across the wet cornea. Four windows are reflected below it.
+     vec2 glint=around-vec2(-.248+.051*(watch-43.),.182);
+     vec2 g=glint+vec2(.0,.41*glint.x*glint.x);
+     float horizon=exp(-sq((g.y-.12)/.104)-sq(g.x/.54));
+     float hills=1.-smoothstep(.024,.038,.19*noise2(g*vec2(16.,.223))-.05-g.y);
+     c+=vec3(.54,.72,.89)*horizon*hills;
+     float reflected=exp(-sq(g.x/.047))*smoothstep(.005,.042,g.y)*(1.-smoothstep(.149,.183,g.y));
+     c+=vec3(1.57,1.07,.618)*reflected;
+     c+=vec3(.78,.58,.43)*exp(-sq((g.y-.097)/.013)-sq(g.x/.32));
+     for(int j=0;j<4;j++){
+       float dx=eye.x-.05-.062*float(j);
+       c+=vec3(.64,.89,1.)*exp(-sq(dx/.016)-sq((eye.y+.22+.016*float(j))/.034));
+     }
+     c*=1.-.61*smoothstep(.04,.56,around.y);
+     c+=vec3(.26,.36,.4)*exp(-sq((cut+.052)/.026))*(.89-.6*step(0.,around.y));
+     vec3 skin=vec3(.051,.106,.152)*(.33+.61*grain+.28*wrinkle);
+     skin+=vec3(.21,.326,.391)*exp(-sq((cut-.07)/.043))*(.32+grain);
+     c=mix(c,skin,smoothstep(-.046,.011,cut));
+     c*=1.-.74*exp(-sq(cut/.026));
+     c=mix(c,(vec3(.026,.077,.109)+grain*.081)*(.91+.21*wrinkle),.82*smoothstep(.74,.985,rEye));
+     c+=vec3(.13,.216,.28)*exp(-sq((lineId+.133)/.069))*(1.-lid);
    }
    if(kind>.5&&kind<2.5){
      float bands=pow(.5+.5*cos(76.*v+1.6*sin(a*5.91)+sea*.88),8.);
      float scales=noise2(uv*369.+mark.xy*13.);
-     float pearls=pow(sat((noise2(vec2(a*33.,v*14.))-.68)*3.83),2.);
+     float pearls=dotField(vec2(a*27.,v*11.),38.);
      c*=.74+.196*scales+.163*bands;
      c+=accent*(.15*pow(a,4.)+.21*f+.51*pearls+.20*bands*sea);
+     float join=1.-smoothstep(.17,.49,a);
+     vec3 flank=mix(base,vec3(.132,.249,.336)*(.51+.54*sea),belly);
+     flank+=vec3(.024,.103,.204)*sea+accent*.27*freckles;
+     c=mix(c,flank,join*.97);
+     float root = 1.-smoothstep(.105,.198,abs(local.z));
+     vec3 shoulder=flank+vec3(.037,.046,.066)*sea;
+     c=mix(c,shoulder,root*.67);
+     c*=.91+.09*smoothstep(.12,.31,a);
    }
-   gl_FragColor=vec4(mix(c,haze(c,pos),.52),1.);
+   // The shoulder and the fin share one patch of skin in model space.
+   // It crosses the moving joint before the long pleats fan out.
+   if(kind<1.5){
+     vec2 joint=(local.xy-vec2(-.127,-.038))/vec2(.089,.064);
+     float area=1.-smoothstep(.78,1.24,length(joint));
+     float reach=1.-smoothstep(.122,.155,abs(local.z));
+     vec2 st=local.xy*36.+vec2(1.1,3.);
+     float leather=hills(st)+.22*hills(st*14.);
+     vec3 cuff=vec3(.013,.068,.127)+vec3(.057,.114,.168)*leather;
+     cuff+=accent*(.065*pow(leather,3.)+.23*dotField(st*3.,85.));
+     cuff+=vec3(.027,.066,.077)*smoothstep(.02,.092,-local.y);
+     c=mix(c,cuff,reach*area);
+   }
+   c=mix(c,haze(c,pos),.52);
+   float surfacing=1.-smoothstep(33.,36.89,watch);
+   c=mix(c,vec3(.144,.25,.344)+sea*vec3(.083,.106,.111),.88*surfacing*weather);
+   gl_FragColor=vec4(c,1.);
  }`;
+export function visitor(t) {
+  return new T.Vector3(
+    4.51 - 1.416 * (t - 38.2),
+    10.61 + 0.54 * (t - 38) + 0.53 * sin(0.64 * t),
+    -18.3 + 0.61 * (t - 38.2),
+  );
+}
+export function eye(t) {
+  const bend = 0.217 * ((0.208 - 0.17) * 1.23) ** 2,
+    wave = t * 1.04 - 4.55 * 0.208;
+  return visitor(t).add(
+    new T.Vector3(
+      -0.222,
+      0.001 + sin(wave) * bend + 0.024 * sin(wave + 0.7),
+      0.11974 + 0.41 * bend * cos(0.67 * wave),
+    ).multiplyScalar(31),
+  );
+}
 export function pod(scene, u) {
   const base = shape(),
     members = [];
@@ -210,12 +339,30 @@ export function pod(scene, u) {
     body.frustumCulled = false;
     scene.add(body);
     members.push(body);
+    body.userData.length = length;
   }
-  let path = (i, t) => {
+  // In the station current the singer turns broadside to listen. Ease
+  // back into the migrating pod as the visitor sets out. The scene,
+  // reflections, the flying camera and the ears all use the same path.
+  let attention = 0,
+    gallery = 0,
+    approach = 0;
+  const bank = new T.Quaternion(),
+    pose = new T.Euler();
+  function listen(station, tower, calling, dt, still) {
+    const damp = (rate) => (still ? 1 : 1 - Math.exp(-dt * rate));
+    attention += ((station || tower ? 1 : 0) - attention) * damp(station || tower ? 1.13 : 0.83);
+    gallery += ((tower ? 1 : 0) - gallery) * damp(1.54);
+    approach += ((calling ? 1 : 0) - approach) * damp(calling ? 1.48 : 0.61);
+  }
+  function reset() {
+    attention = gallery = approach = 0;
+  }
+  let path = (i, t, cruise = false) => {
     const a = 0.066 * t - 0.353 - i * 0.43;
     let r = 23 + i * 6,
       b = i < 3 ? a : a * 1.21 + PI;
-    return new T.Vector3(
+    const p = new T.Vector3(
       -sin(b) * r,
       15.1 +
         u.timeOfDay.value * 9.8 +
@@ -224,12 +371,32 @@ export function pod(scene, u) {
         0.83 * sin(0.48 * t + i),
       -cos(b) * r - 10 + i * 1.41,
     );
+    if (i || cruise || u.film.value || attention < 0.0001) return p;
+    const note = u.reply.value;
+    const heave = 0.85 * sin(0.61 * t) + 0.4 * cos(0.31 * t);
+    const toward = approach * (1.8 + 0.56 * sin(t * 0.35)) + 0.43 * note;
+    const perch = new T.Vector3(
+      2.7 + 2.35 * sin(0.226 * t + 1.7) - 2.32 * gallery,
+      11.95 + heave + 1.4 * gallery - 0.69 * toward + 0.75 * u.chime.value,
+      -27.6 - 4.9 * gallery + 1.23 * toward + 2.09 * cos(0.37 * t),
+    );
+    return p.lerp(perch, T.MathUtils.smootherstep(attention, 0, 1));
   };
   function move(t) {
     members.forEach((m, i) => {
+      if (u.film.value && u.watch.value < 54.3) {
+        m.visible = i === 0 && u.watch.value >= 33.0;
+        if (!m.visible) return;
+        m.position.copy(visitor(u.watch.value));
+        m.rotation.set(0, 0, 0);
+        m.scale.setScalar(31);
+        return;
+      }
+      m.visible = true;
+      m.scale.setScalar(m.userData.length);
       const p = path(i, t),
-        v = path(i, t + 0.1)
-          .sub(p)
+        v = path(i, t + 0.1, true)
+          .sub(path(i, t, true))
           .normalize();
       m.position.copy(p);
       m.rotation.set(
@@ -238,9 +405,18 @@ export function pod(scene, u) {
         -Math.asin(v.y) * 0.74,
         'YZX',
       );
+      if (!i && attention > 0.0001 && !u.film.value) {
+        pose.set(
+          0.19 * sin(0.57 * t) + 0.26 * u.chime.value,
+          0.355 + 0.284 * cos(t * 0.237) + 0.28 * approach,
+          0.041 + 0.124 * cos(0.54 * t) + 0.084 * approach - 0.172 * u.chime.value,
+          'YZX',
+        );
+        m.quaternion.slerp(bank.setFromEuler(pose), T.MathUtils.smootherstep(attention, 0, 1));
+      }
     });
   }
-  return { members, move, path };
+  return { members, move, path, listen, reset };
 }
 
 export function flock(scene, u) {
@@ -252,18 +428,34 @@ export function flock(scene, u) {
       x = (rnd() - 0.5) * 122,
       y = 3 + 15 * r,
       z = (rnd() - 0.54) * 110;
-    for (let sign of [-1, 1])
-      for (let [span, off, c] of [
-        [0, 0, 0],
-        [0.17, 0.02, 0.05],
-        [0.48, -0.095, 0],
-        [0, 0.07, 0],
-        [0, 0, 0],
-        [0.48, -0.095, 0],
-      ]) {
+    // The gulls pass the camera during flight. Articulate the elbow,
+    // wrist and individual primary feathers even on the smaller birds.
+    const tri = (...pts) => {
+      for (const point of pts) {
         s.push(x, y, z);
-        d.push(sign * span, off, c);
+        d.push(...point);
       }
+    };
+    const breast = [0, 0.044, -0.036],
+      beak = [0, -0.152, 0.009],
+      tail = [0, 0.194, 0.016];
+    for (const side of [-1, 1]) {
+      const root = [0.039 * side, 0.041, 0.021];
+      tri(beak, breast, root, root, breast, tail, tail, [side * 0.056, 0.194, 0.019], breast);
+      tri(beak, [0, -0.066, 0.035], root, root, [0, -0.066, 0.035], tail);
+      let last;
+      for (let k = 0; k <= 9; k++) {
+        const u = k / 9;
+        const edge = 0.043 * Math.sin(3.71 * u) - 0.064 * u * u;
+        const rise = 0.113 * Math.sin(u * 3.39) - 0.038 * u * u;
+        const cord = 0.092 * (1 - u ** 4) + 0.026 * Math.sin(u * 6.18);
+        const l = [side * u * 0.452, -edge - 0.046, rise];
+        const r = [l[0], l[1] + cord, rise - 0.012];
+        if (k > 0) tri(last[0], l, r, last[0], r, last[1]);
+        if (k > 4) tri(last[1], r, [l[0] + side * 0.061, r[1] + 0.046, rise - 0.035]);
+        last = [l, r];
+      }
+    }
   }
   let g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(s, 3));
@@ -273,13 +465,25 @@ export function flock(scene, u) {
     new T.ShaderMaterial({
       side: T.DoubleSide,
       uniforms: u,
-      vertexShader: `attribute vec3 wing;uniform float tick; varying vec3 pos;void main(){
+      vertexShader: `attribute vec3 wing;uniform float tick,watch; varying vec3 pos;varying float plumage;void main(){
    float phase=position.z+tick*.135;
    pos=position+vec3(11.*sin(phase),.85*cos(1.3*phase)+sin(.67*tick+position.x),4.*cos(phase));
-   pos+=vec3(wing.x*.43,wing.z+abs(wing.x)*(.52*sin(8.*tick+position.x)+.23),wing.y);
+   pos.y-=smoothstep(32.,35.5,watch)*(1.-smoothstep(43.,44.5,watch))*max(pos.y-2.,0.)*.84;
+   float p=abs(wing.x);
+   float beat=sin(6.23*tick+position.x-1.8*p)*smoothstep(.18,.52,sin(tick*1.13+position.z));
+   float bank=.38*sin(phase-.37);
+   vec2 forward=normalize(vec2(11.*cos(phase),-4.*sin(phase)));
+   vec2 axis=vec2(-forward.y,forward.x);
+   float avoid=1.-smoothstep(1.,6.,distance(pos,cameraPosition));
+   pos.y+=2.82*avoid;
+   pos.xz+=(axis*wing.x-forward*wing.y)*.63;
+   pos.y+=.63*(wing.z+wing.x*bank+p*.61*beat);
+   plumage=.22+1.2*p+wing.z;
    gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
   }`,
-      fragmentShader: common + `void main(){gl_FragColor=vec4(haze(vec3(.044,.056,.123),pos),1.);}`,
+      fragmentShader:
+        common +
+        `varying float plumage;void main(){vec3 sand=mix(vec3(.334,.32,.336),vec3(.054,.066,.12),smoothstep(.22,.72,plumage));gl_FragColor=vec4(haze(sand*(1.-.61*weather),pos),1.);}`,
     }),
   );
   scene.add(birds);

@@ -8,6 +8,9 @@ export function orchard(scene, u) {
     v = [],
     ids = [],
     geo = [],
+    sockets = [],
+    starts = [],
+    tips = [],
     grain = [],
     leaves = [];
   const { cos, sin, PI } = Math,
@@ -44,7 +47,10 @@ export function orchard(scene, u) {
         grain.push(cos(angle - 0.96 * t) * r, sin(angle - 0.96 * t) * r, t * length);
         const index = v.length / 3;
         v.push(...y.toArray());
-        geo.push(delay + t * 0.163);
+        // Each new limb starts at the completed tip of its parent.
+        // The two cross sections of a fork share an anchor during growth.
+        sockets.push(a.x, a.y, a.z);
+        geo.push(delay + t * 0.054);
         if (j > 0) {
           const next = index + 1 - (k === sides - 1 ? sides : 0);
           ids.push(index - sides, index, next, index - sides, next, next - sides);
@@ -58,7 +64,15 @@ export function orchard(scene, u) {
           tilt = n === 5 ? 0.61 + 0.53 * rng() : 0.85 + rng() * 0.75;
         const delta = vec(cos(ang) * sin(tilt), cos(tilt) + 0.14, sin(ang) * sin(tilt));
         delta.addScaledVector(q, n > 3 ? 0.27 : 0.76);
-        branch(x, delta, 0.56 * r, length * (0.58 + 0.31 * rng()), n - 1, ang + 0.6, delay + 0.147);
+        branch(
+          x,
+          delta,
+          0.56 * r,
+          length * (0.58 + 0.31 * rng()),
+          n - 1,
+          ang + 0.6,
+          delay + 0.132 + 0.012 * sin(ang * 11),
+        );
       }
     } else {
       const fall = 1.5 + rng() * 3.71;
@@ -66,6 +80,8 @@ export function orchard(scene, u) {
         const age = rng();
         let swing = age * 0.32;
         const w = (1 - age) * 1.6 + 0.19;
+        starts.push(delay + 0.13 + 0.07 * age);
+        tips.push(x.x, x.y, x.z);
         leaves.push(
           x.x + w * (rng() - 0.5) + swing,
           x.y + 0.42 - fall * age * age,
@@ -84,27 +100,27 @@ export function orchard(scene, u) {
   tree.setAttribute('position', new T.Float32BufferAttribute(v, 3));
   tree.setAttribute('wood', new T.Float32BufferAttribute(grain, 3));
   tree.setAttribute('delay', new T.Float32BufferAttribute(geo, 1));
+  tree.setAttribute('socket', new T.Float32BufferAttribute(sockets, 3));
   tree.setIndex(ids);
   tree.computeVertexNormals();
-  const group = new T.Group();
-  group.position.copy(root);
-  scene.add(group);
   const trunk = new T.Mesh(
     tree,
     new T.ShaderMaterial({
       uniforms: u,
       side: T.DoubleSide,
-      vertexShader: `attribute vec3 wood; varying vec3 growthAxis; attribute float delay;uniform float growth;varying vec3 pos,n;varying float reveal;
+      vertexShader: `attribute vec3 wood,socket; varying vec3 growthAxis; attribute float delay;uniform float growth;varying vec3 pos,n;varying float reveal;
     void main(){
-      reveal=smoothstep(delay,delay+.155,growth);
-      pos=mix(vec3(0.,-.45,-59.),position,reveal);
+      reveal=smoothstep(delay,delay+.081,growth);
+      pos=mix(socket,position,reveal);
+      float bow=sin(reveal*3.14159);
+      pos.y+=length(position-socket)*bow*.135;
       n=normal;growthAxis=wood;
       gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
     }`,
       fragmentShader:
         common +
         `varying vec3 n,growthAxis; varying float reveal; void main(){
-     if(pos.y<0.)discard;
+     if(pos.y<0.||reveal<.01)discard;
      vec3 V=normalize(cameraPosition-pos);
      vec3 N=normalize(n); if(dot(N,V)<0.)N=-N;
      float rim=1.-abs(dot(N,V));
@@ -115,7 +131,7 @@ export function orchard(scene, u) {
      float depth=smoothstep(.05,.6,pos.y);
      float soft=.5+.5*dot(N,normalize(vec3(-1.,.84,.32)));
      vec3 wood=mix(vec3(.027,.012,.034),vec3(.296,.094,.073),.65*bark+.095*veins);
-     vec3 rgb=wood*(.43+.69*soft)+pow(rim,2.)*vec3(1.,.56,.275)*(.11+bark*.44)+accent*(1.-reveal);
+     vec3 rgb=wood*(.43+.69*soft)+pow(rim,2.)*vec3(1.,.56,.275)*(.11+bark*.44)+accent*1.2*(1.-reveal);
      rgb+=mix(tint,accent,.44)*(.084+.17*bark)*max(0.,N.y)*smoothstep(1.,7.,pos.y);
      float amber=smoothstep(.89,.994,veins)*smoothstep(.38,.69,bark);
      rgb+=vec3(.95,.45,.14)*amber*(.14+.86*pow(.5+.5*sin(pos.y*1.6-tick*1.74+ripple.x*3.),2.));
@@ -136,6 +152,8 @@ export function orchard(scene, u) {
   }
   cloud.setAttribute('position', new T.Float32BufferAttribute(coords, 3));
   cloud.setAttribute('phase', new T.Float32BufferAttribute(phase, 1));
+  cloud.setAttribute('tip', new T.Float32BufferAttribute(tips, 3));
+  cloud.setAttribute('startTime', new T.Float32BufferAttribute(starts, 1));
   const message = new T.BufferAttribute(new Float32Array(coords.length), 3);
   cloud.setAttribute('message', message);
   const lanterns = new T.Points(
@@ -146,21 +164,23 @@ export function orchard(scene, u) {
       transparent: true,
       blending: T.AdditiveBlending,
       vertexShader: `uniform float tick,pixels,growth,blossom,chord;
-   attribute vec3 message; attribute float phase;
+   attribute vec3 message,tip; attribute float phase,startTime;
    varying float power,entropy,formed;
    void main(){
     float angle=position.z*2.62+tick*.85+phase*.58;
     float a=phase*39.89;
     vec3 home=position+.204*vec3(sin(angle),.74*sin(a+.66*tick),cos(angle+position.x));
-    float progress=smoothstep(.71+phase*.21,1.07,growth);
-    home=mix(vec3(0.,.01,-59.),home,progress);
+    float progress=smoothstep(startTime,min(1.082,startTime+.125+.059*phase),growth);
+    home=mix(tip,home,progress);
+    home.y+=.54*sin(3.14159*progress);
     float send=smoothstep(phase*.68,.78+.22*phase,blossom);
     if(phase<.64)send=0.;
     vec3 p=mix(home,message,send);
     p+=sin(3.14159*send)*vec3(4.3*cos(a),3.+3.4*sin(3.*a),6.4*sin(a+position.z));
     p+=.032*vec3(sin(tick+a),cos(tick+a),0.)*send;
     vec4 eye=viewMatrix*vec4(p,1.);
-    power=progress*(.47+.42*sin(angle*1.49+a)+.43*chord);
+    power=progress*(.46+.41*sin(angle*1.49+a)+.43*chord);
+    power*=1.+1.31*sin(3.14159*progress);
     entropy=phase;formed=send;
     gl_Position=projectionMatrix*eye;
     gl_PointSize=clamp(((.16+.22*pow(phase,7.)+.29*pow(1.-phase,4.)))*(1.-.58*send)*pixels/max(1.,-eye.z),2.65,33.);
@@ -218,7 +238,7 @@ export function orchard(scene, u) {
     update() {
       const show = u.growth.value > 0.003;
       trunk.visible = show;
-      lanterns.visible = show && u.growth.value > 0.71;
+      lanterns.visible = show && u.growth.value > 0.69;
     },
   };
 }

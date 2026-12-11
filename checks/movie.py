@@ -8,7 +8,7 @@ from pathlib import Path
 
 file = Path(sys.argv[1] if len(sys.argv) > 1 else "outputs/Astra-6.3.mp4")
 remix = "--remix" in sys.argv
-seconds, frames, wh = (6.3, 189, (720, 900)) if remix else (19.2, 576, (1080, 1350))
+seconds, frames, wh = (6.3, 189, (720, 900)) if remix else (63, 1890, (1920, 1080))
 meta = json.loads(
     subprocess.check_output(
         [

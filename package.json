@@ -1,6 +1,6 @@
 {
   "name": "astra-in-code",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "node hosting/build.mjs && node checks/browser.cjs",
+    "start": "node hosting/build.mjs && node hosting/preview.mjs",
     "engine": "esbuild node_modules/three/build/three.module.js --bundle --minify --format=esm --outfile=site/world/three.js",
     "capture": "node src/vista/record.cjs"
   },

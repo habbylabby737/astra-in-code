@@ -16,7 +16,7 @@ export function texture() {
   return t;
 }
 export const common = `
-uniform float tick, chord, chime, timeOfDay;
+uniform float tick, chord, chime, timeOfDay, weather, reply, watch;
 uniform vec3 sun, tint, accent, gift;
 uniform sampler2D noiseMap,topography;
 float ground(vec2 p){
@@ -63,6 +63,14 @@ vec3 haze(vec3 rgb,vec3 p){
  amount+=.18*smoothstep(41.,177.,dist);
  amount-=.11*smoothstep(53.,108.,dist)*smoothstep(.1,22.,p.y);
  fog+=vec3(.232,.137,.112)*(1.-.73*timeOfDay)*layer*mist;
+ float spill=smoothstep(34.86,37.26,watch)*(1.-smoothstep(40.5,41.74,watch));
+ rgb+=vec3(.056,.244,.33)*spill*exp(-distance(p,vec3(5.-1.416*(watch-38.),10.,-18.))*.087);
+ vec3 storm=vec3(.219,.335,.416)+.14*mist*layer+vec3(.0,.092,.136)*reply;
+ float heat=smoothstep(.88,1.8,rgb.r);
+ vec3 chill=mix(vec3(dot(rgb,vec3(.27,.55,.18)))*vec3(.292,.418,.58),rgb,.109+.68*heat);
+ rgb=mix(rgb,chill,weather);
+ fog=mix(fog,storm,weather);
+ amount=mix(amount,1.-exp(-dist*(.019+.029*layer)),weather);
  return mix(rgb,fog,min(amount,.965));
 }
 `;
@@ -92,7 +100,8 @@ vec3 space(vec3 d,float longitude){
  sky+=vec3(.82,.88,1.)*(smoothstep(.18-.12*timeOfDay,.46,h)+corona)*
   (stars(lat,75.,6.)+stars(lat,132.,4.)*.56+stars(lat,21.,13.)*1.3);
  // Broad elliptical orbit with a resolved planet, Rayleigh limb and terminator.
- vec3 centre=normalize(vec3(-.199,.443,-1.));
+ // During the passage into night the crescent arcs away from the tree.
+ vec3 centre=normalize(mix(vec3(-.199,.443,-1.),vec3(-.686,.728,-1.),smoothstep(0.,1.,timeOfDay)));
  vec3 east=normalize(cross(centre,vec3(0,1,0))),north=cross(east,centre);
  vec2 p=vec2(dot(east,d),dot(north,d));
  mat2 spin=mat2(.929,-.37,.37,.929);
@@ -118,6 +127,7 @@ vec3 space(vec3 d,float longitude){
     pc+=ray*vec3(.93,.76,.46)*sat(day+.45);
     pc+=vec3(.83,.87,.98)*exp(-abs(1.-edge)*185.);
     pc=mix(pc,vec3(.22,.19,.35),.06+.19*exp(-h*5.));
+    pc*=1.-timeOfDay*.28;
     sky=mix(sky,pc,smoothstep(1.,1.004,2.-edge));
   }
   if(rr>.302&&rr<.635&&(edge>1.||r.y<0.)){
@@ -140,6 +150,13 @@ vec3 space(vec3 d,float longitude){
  field+=.15*hills(q*5.3-vec2(.014*tick,0.));
  float density=field-.373-.16*smoothstep(.18,.51,h)-.20*smoothstep(.5,.8,h)-.085*light;
  float lightEdge=noise2(q*5.+.4);
+ // Shape a second bank at the horizon with billows lit from the sunward side.
+ float low=1.-smoothstep(.13,.47,h);
+ vec2 bank=vec2(uv.x*1.78,uv.y*1.31)+vec2(tick*.004,0.);
+ float anvil=hills(bank+.38*hills(bank*1.65));
+ float sunSide=hills(bank+vec2(.018,.076)+.38*hills(bank*1.65+.075));
+ float fold=low*smoothstep(.48,.78,anvil)*smoothstep(.01,.14,h);
+ density+=fold*.39;
  float hazeCloud=smoothstep(-.064,.26,density)*smoothstep(.00,.073,h);
  if(behind>.48)hazeCloud*=.55+.45*smoothstep(.72,1.35,edge);
  vec3 dark=mix(vec3(.069,.087,.223),vec3(.37,.184,.331),light);
@@ -147,6 +164,8 @@ vec3 space(vec3 d,float longitude){
  vec3 cloud=mix(coral,dark,sat(density*4.15+lightEdge*.1));
  cloud+=mix(vec3(.35,.24,.39),vec3(.5,.43,.28),light)*exp(-abs(density-.04)*12.)*(.42+.6*lightEdge);
  cloud+=vec3(.096,.049,.063)*hills(q*16.);
+ float crest=smoothstep(.013,.177,anvil-sunSide);
+ cloud+=fold*(.6*crest-.14)*mix(vec3(.57,.48,.92),vec3(1.,.81,.51),light);
  cloud=mix(cloud,cloud*vec3(.19,.34,.51)+tint*.048,timeOfDay);
  sky=mix(sky,cloud,hazeCloud);
  // A thin band of nacreous cirrus.
@@ -154,8 +173,8 @@ vec3 space(vec3 d,float longitude){
  sky+=vec3(.19,.132,.127)*max(0.,s-.43)*2.2*exp(-abs(h-.25)*3.);
  vec3 shine=vec3(1.,.607,.224)*(exp(-l*13.5)*.45+exp(-l*42.)*1.33);
  sky+=shine*(1.-.91*timeOfDay);
- sky+=vec3(1.,.95,.62)*smoothstep(.022,.0194,l);
- sky+=vec3(.61,.32,.135)*exp(-abs(d.y-sun.y)*235.)*exp(-l*6.7);
+ sky+=vec3(1.,.95,.62)*(1.-smoothstep(.0194,.022,l))*(1.-smoothstep(.53,.92,timeOfDay));
+ sky+=vec3(.61,.32,.135)*exp(-abs(d.y-sun.y)*235.)*exp(-l*6.7)*(1.-timeOfDay);
  return sky;
 }
 void main(){
@@ -163,7 +182,29 @@ void main(){
  float a=atan(d.x,-d.z);
  vec3 color=space(d,a);
  if(a < -2.42)color=mix(color,space(d,a+6.283185307),1.-smoothstep(-3.14159,-2.42,a));
+ // Blend into an azimuth-independent polar froth before the longitude singularity.
+ if(d.y>.61){
+   vec2 p=d.xz/(d.y+.117);
+   float band=exp(-sq((p.x-.23+.3*p.y)/.34));
+   vec3 polar=mix(vec3(.017,.03,.096),vec3(.092,.104,.205),band);
+   polar+=vec3(.17,.29,.44)*pow(hills(p*7.1),3.)*(band+.45);
+   polar+=vec3(.72,.81,1.)*(stars(p,71.,6.)+stars(p,131.,4.)*.48+stars(p,21.,13.));
+   color=mix(color,polar,smoothstep(.61,.87,d.y));
+ }
  // Curtains of auroral light cast by the visitors' constellation.
+ // A transmission spreads out from the horizon. The upper harmonics
+ // change with the struck glass. Quiet returns between phrases.
+ float travelled=(tick-gift.y);
+ if(gift.z>.0 && travelled>=0. && travelled<3.4){
+   float arc=length(vec2(d.x*.49,d.y-.123));
+   float opening=.079+.27*travelled+.028*gift.x;
+   float ridge=arc-opening+.024*sin(6.*a+gift.x+.87*travelled);
+   float curtain=.024+.006*gift.x;
+   float scallop=noise2(vec2(88.*a+sin(3.*a+tick),2.*ridge+1.3*travelled));
+   float glow=(exp(-abs(ridge)/curtain)*.38+exp(-abs(ridge)*5.)*.17)*(.39+scallop);
+   glow*=gift.z*smoothstep(0.,.21,travelled)*(1.-smoothstep(.48,2.89,travelled));
+   color+=mix(accent,vec3(.62,.68,1.),smoothstep(-.1,.2,ridge))*glow;
+ }
  if(timeOfDay>.001){
    float w=d.y-.48-.13*sin(4.*d.x+.22*tick)-.067*sin(5.*d.z-.28*tick);
    vec2 uv=d.xz/(.47+abs(d.y))+.01*tick;
@@ -173,6 +214,18 @@ void main(){
  }
  vec3 mist=mix(mix(vec3(.258,.269,.493),vec3(.983,.473,.354),pow(max(0.,dot(d,sun)),10.)),vec3(.071,.121,.271)+.103*tint,timeOfDay);
  color=mix(color,mist,(1.-smoothstep(-.026,.081,d.y))*.74);
+ if(weather>.001){
+  vec2 p=d.xz/max(.04,d.y+.12)*1.624+.014*tick;
+  float cover=hills(p+.86*hills(.6*p+1.5));
+  float layer=hills(p*2.+.91*cover);
+  float rim=pow(max(dot(normalize(vec3(.35,.24,-1.)),d),0.),12.);
+  vec3 misty=mix(vec3(.031,.065,.119),vec3(.352,.48,.57),sat(1.45*cover-.37+.18*layer));
+  misty*=.58+.79*(1.-layer);
+  misty+=vec3(.16,.199,.225)*rim*(.47+cover);
+  misty=mix(vec3(.253,.357,.431),misty,smoothstep(-.012,.28,d.y));
+  misty+=vec3(.021,.163,.203)*rim*reply;
+  color=mix(color,misty,weather);
+ }
  gl_FragColor=vec4(color,1.);
 }`;
 export const surface =
@@ -192,15 +245,21 @@ void main(){
  vec2 s2=texture2D(noiseMap,(u*2.38+vec2(tick*.43,-tick*.69))/256.).xy-.5;
  vec2 s3=texture2D(noiseMap,(u*5.2+vec2(0.,tick*1.7))/256.).zw-.5;
  vec2 grad=s1+.55*s2+.32*s3;
- float strength=0.;
+ float strength=0.,amber=0.;
  for(int i=0;i<5;i++){
    vec4 ripple=waves[i]; float age=tick-ripple.z;
    vec2 offset=pos.xz-ripple.xy; float radius=length(offset);
+   if(ripple.w<0.){
+      float drift=radius-1.68-9.8*age-.38*grad.x;
+      amber+=(exp(-sq(drift/.39))+.21*exp(-sq(drift/1.19)))*exp(-.48*age)*smoothstep(.0,.046,age);
+      continue;
+   }
    float r=radius-age*2.9;
    float k=exp(-sq(r/1.22)-age*.96)*ripple.w;
    grad+=k*normalize(offset+vec2(.0001))*cos(11.*r)*2.6;
    strength+=k*pow(max(0.,cos(11.*r)),4.);
  }
+ grad*=1.+weather*.85;
  vec3 N=normalize(vec3(-.061*grad.x,1.,.079*grad.y));
  float facing=abs(dot(d,N));
  float fresnel=.42+.54*pow(1.-sat(facing),4.);
@@ -225,9 +284,47 @@ void main(){
    float shelter=ground(pos.xz+vec2(.23,0.))+ground(pos.xz-vec2(.23,0.))+ground(pos.xz+vec2(0.,.23))+ground(pos.xz-vec2(0.,.23));
    float shore=smoothstep(.032,.95,shelter);
    rgb*=1.-.45*shore;
+   // Shoals break the mirror with a lace of foam visible from above.
+   if(airborne>.08 && watch<.001 && weather<.001) {
+     float shelf=smoothstep(.13,1.21,ground(pos.xz+vec2(.98,.88))+ground(pos.xz-vec2(1.,.92)));
+     float lace=hills(xy*2.5+grad*.68+.23*tick);
+     rgb+=vec3(.165,.403,.495)*airborne*(.57*shelf+shore)*smoothstep(.32,.74,lace)*(.62+.32*sin(tick+bank*7.6));
+   }
    rgb+=vec3(.13,.29,.33)*shore*smoothstep(.34,.72,bank)*(.4+.6*sin(4.*tick+bank*19.));
  }
  rgb+=.23*accent*exp(-.67*abs(pos.x-1.5*sin(pos.z*.28)))*exp(-dist*.19);
+ if(weather>.001){
+  vec3 tide=mix(vec3(.014,.05,.073),re*vec3(.77,.856,.92),.35+.48*fresnel);
+  float white=pow(sat(grad.y+.23*grad.x-.31),3.);
+  tide+=vec3(.083,.149,.19)*white;
+  tide=mix(tide,vec3(.236,.357,.412),smoothstep(15.,108.,dist));
+  rgb=mix(rgb,tide,weather);
+ }
+ if(amber>0.) rgb+=vec3(1.16,.541,.143)*(.174+.643*smoothstep(-.4,.97,grad.y+grad.x)+.3*sat(grad.y))*1.94*amber;
+ if(watch>22.28 && watch<25.28) {
+   float radius=length(pos.xz-vec2(-6.4,-8.2));
+   for(int j=0;j<3;j++){
+     float age=watch-(j==0?23.08:j==1?23.94:24.96);
+     float s=radius-1.68-9.8*age-.38*grad.x;
+     float peak=exp(-sq(s/.39))+.21*exp(-sq(s/1.19));
+     float crest=.174+.643*smoothstep(-.4,.97,grad.y+grad.x)+.3*sat(grad.y);
+     rgb+=vec3(1.16,.541,.143)*peak*crest*1.94*exp(-.48*max(.0,age))*smoothstep(-.04,.046,age);
+   }
+ }
+ // The visitor's downdraft sculls the water before its head clears the arch.
+ if(watch>32.8 && watch<40.4) {
+   vec2 bow=pos.xz-vec2(4.51-1.416*(watch-38.2),-18.3+.61*(watch-38.2));
+   float travel=watch-33.;
+   float wake=smoothstep(33.,35.51,watch)*(1.-smoothstep(35.68,40.4,watch));
+   float curl=length((bow-vec2(-4.,3.1))*vec2(.52,1.))+.21*grad.y;
+   float trough=curl-1.67*travel;
+   float foam=pow(sat(.53+.47*cos(6.21*trough+.62*grad.x)),6.);
+   float skiff=exp(-sq(trough/2.16))*(.52+.48*foam);
+   float froth=pow(noise2(xy*vec2(2.,4.)+.31*grad),1.43);
+   rgb*=1.-.42*wake*exp(-sq(curl*.19));
+   rgb+=vec3(.064,.336,.444)*wake*skiff*(.21+froth*.81);
+   rgb+=vec3(.294,.668,.731)*wake*skiff*foam*froth;
+ }
  gl_FragColor=vec4(rgb,1.);
 }`;
 export const simple = `varying vec3 pos;

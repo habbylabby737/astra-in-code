@@ -93,6 +93,10 @@ void main(){
   c+=vec3(.075,.091,.114)*smoothstep(.56,.64,rockFace)*smoothstep(.29,.88,chips);
   c=mix(c,mix(vec3(.119,.204,.35),vec3(.36,.413,.568),veins)*(.36+.78*env),smoothstep(96.,155.,dist)*smoothstep(13.,44.,pos.y));
   c+=vec3(.102,.127,.117)*smoothstep(.53,.79,veins)*env*(1.-cavities);
+  float crags=smoothstep(48.,111.,dist);
+  float ridgeline=.39+.37*sin(pos.y*.9+uv.x*.29+veins*5.)+.11*sin(uv.x*5.+pos.y);
+  c+=mix(vec3(.042,.084,.12),vec3(.49,.293,.222),light)*crags*(.48+.67*ridgeline);
+  c+=vec3(.024,.063,.09)*(1.-crags)*timeOfDay*(.4+.79*light)*(.78+veins);
  }else if(id<1.5){
   float pebble=noise2(uv*23.);
   float limn=hills(uv*vec2(.71,2.1)+.18*veins);
@@ -115,13 +119,21 @@ void main(){
  }else if(id<2.5){
   c=mix(vec3(.204,.103,.046),vec3(.97,.589,.223),light*.62+.45*f);
   c+=vec3(1.,.784,.33)*pow(max(0.,dot(normalize(V+sun),N)),18.);
+  c*=.72+.24*veins+.18*noise2(uv*15.);
+  c+=vec3(.245,.127,.074)*pow(.5+.5*sin(pos.y*127.+veins*.9),6.);
  }else if(id<3.5) {
   c=mix(vec3(1.35,.72,.31),accent,.26)*(.94+.28*sin(2.*tick+pos.x+pos.y))+.22*chord;
  }else{
   c=mix(vec3(.016,.052,.087),vec3(.04,.158,.105),env*veins);
   c+=vec3(.65,.279,.062)*light*veins;
  }
- c*=1.-timeOfDay*.4*(1.-step(2.6,id));
+ // Cool fill and the moss-lit base keep the piers legible after sunset.
+ if(id>.5 && id<1.5){
+   float spill=.37+.63*max(0.,dot(N,normalize(vec3(.49,.72,.21))));
+   c+=vec3(.063,.113,.22)*spill*(.38+.55*veins)*timeOfDay;
+   c+=vec3(.025,.152,.145)*(1.-smoothstep(.016,.17,pos.y))*veins;
+ }
+ c*=1.-timeOfDay*.30*(1.-step(2.6,id));
  gl_FragColor=vec4(haze(c,pos),1.);
 }`;
 
@@ -160,7 +172,7 @@ export function land(scene, uniforms) {
     mesh(new T.CylinderGeometry(r1, r2, h, n), k, x, y, z, 0, 0, 0);
   const ring = (k, x, y, z, r, w, yaw = 0, a = tau, roll = 0) =>
     mesh(
-      new T.TorusGeometry(r, w, 6, Math.max(24, Math.floor(r * 7)), a),
+      new T.TorusGeometry(r, w, 6, Math.max(32, Math.floor(r * 31)), a),
       k,
       x,
       y,
@@ -388,16 +400,47 @@ export function land(scene, uniforms) {
     mesh(stone, 0, x, y, z, 0.34, angle, clumps() * 0.43);
     if (size > 0.77 && clumps() > 0.42) pine(x, y + rockHeight * 0.48, z, 1.5 + clumps() * 2.2);
   }
+  const city = random(2040);
   for (const [x, y, z, a] of cities) {
     const h = 1.06 + 3.06 * clumps(),
       w = 0.21 + 0.26 * clumps();
     const dome = clumps() > 0.44;
+    const form = city();
+    if (form < 0.18) {
+      // Open out wooded headlands between the cliff settlements.
+      pine(x, y - 0.56, z, 2.4 + 2 * city());
+      continue;
+    }
+    if (form < 0.57) {
+      const tall = 0.39 + h * 0.47,
+        heading = pi * 0.25 * Math.floor(city() * 4);
+      const roof = 0.37 + city() * 0.56;
+      box(1, x, y + 0.052 * tall, z, 2.17 * w, tall * 1.7, w * 3.4, heading);
+      for (let side of [-1, 1]) {
+        const offset = side * w * 0.91;
+        const px = x + sin(heading) * offset,
+          pz = z + cos(heading) * offset;
+        box(2, px, y + tall + 0.051, pz, w * 2.45, 0.109, w * 2.44, heading, side * 0.67);
+        for (let k = 0; k < 2; k++) {
+          const windowX = w * ((k - 0.5) * 1.07),
+            windowZ = w * side * 1.715;
+          const bx = x + cos(heading) * windowX + sin(heading) * windowZ;
+          const bz = z - sin(heading) * windowX + cos(heading) * windowZ;
+          if (city() > 0.42) {
+            box(3, bx, y + tall * 0.55, bz, w * 0.35, 0.149, 0.018, heading);
+            lamp(bx, y + tall * 0.54, bz, 0.12 + roof * 0.161);
+          }
+        }
+      }
+      continue;
+    }
     pillar(1, x, y + h * 0.34, z, w * 0.7, w * 1.31, h * 1.32, 7);
     for (let s of [0.48, 0.78, 1]) pillar(2, x, y + h * s, z, w * 1.04, w * 0.74, 0.095, 7);
     if (dome) mesh(new T.SphereGeometry(w * 0.82, 8, 6), 2, x, y + h, z, 0, 0, 0);
     pillar(2, x, y + h + 0.76 * w, z, 0, w * (dome ? 0.19 : 0.87), w * (dome ? 3.82 : 1.46), 7);
     for (let n = 0; n < 5; n++) {
       let c = n * 1.2566 + a;
+      if (city() < 0.21) continue;
       lamp(x + cos(c) * w * 0.932, y + h * 0.844, z + sin(c) * w * 0.932, 0.32 + 0.43 * clumps());
     }
     if (dome) lamp(x, y + h + 2.68 * w, z, 1.14);
@@ -410,8 +453,17 @@ export function land(scene, uniforms) {
       let [cx, cz] = at(j * span);
       let size = span * 0.146;
       box(1, cx, h * 0.5 - 0.6, cz, size, h + 1.2, size * 1.3, yaw);
-      for (let frac of [0, 0.17, 0.82, 0.95, 1])
-        box(frac === 0.95 ? 2 : 1, cx, h * frac, cz, size * 1.47, size * 0.25, size * 1.74, yaw);
+      // Interlocking stone mouldings and a projecting brass band. Keep the
+      // faces out of the same plane to avoid shimmer across a distant pier.
+      for (const [frac, width, depth, height, metal] of [
+        [0, 1.61, 1.86, 0.24, 1],
+        [0.17, 1.39, 1.66, 0.14, 1],
+        [0.82, 1.44, 1.7, 0.19, 1],
+        [0.895, 1.39, 1.68, 0.17, 1],
+        [0.95, 1.51, 1.81, 0.092, 2],
+        [1, 1.61, 1.92, 0.16, 1],
+      ])
+        box(metal, cx, h * frac, cz, size * width, size * height, size * depth, yaw);
       let rise = span * 0.57;
       pillar(1, cx, h + rise / 2, cz, size * 0.29, size * 0.6, rise, 8);
       pillar(2, cx, h + rise * 1.28, cz, 0.01, size * 0.348, rise * 0.6);
@@ -437,6 +489,38 @@ export function land(scene, uniforms) {
         lamp(ux, h * 0.69, uz, 0.37);
       }
       box(1, cx, h * 0.056, cz, size * 1.52, h * 0.119, size * 1.82, yaw);
+      if (j === 0 || j === n) {
+        // A circular landing and steps wrap each end of the bridge.
+        const radius = span * 0.212,
+          deck = h + span * 0.635;
+        pillar(1, cx, deck * 0.48, cz, radius * 0.799, radius * 1.26, deck, 24);
+        for (const height of [0.043, 0.39, 0.91, 1]) {
+          const r = radius * (1.32 - 0.44 * height);
+          pillar(1, cx, deck * height, cz, r, r + 0.089, 0.24, 24);
+          pillar(2, cx, deck * height + 0.128, cz, r + 0.026, r + 0.026, 0.026, 24);
+        }
+        for (let q = 0; q < 18; q++) {
+          const a = (q * tau) / 18;
+          const bx = cx + radius * 0.82 * sin(a),
+            bz = cz + radius * 0.82 * cos(a);
+          pillar(1, bx, deck + 0.49, bz, 0.052, 0.072, 0.736, 8);
+          if (q % 3 === 0) lamp(bx, deck + 0.86, bz, 0.42);
+        }
+        for (let q = 0; q < 24; q++) {
+          const a = yaw + q * 0.209;
+          const radiusAt = radius * (1.34 - (0.4 * q) / 24);
+          box(
+            1,
+            cx + cos(a) * radiusAt,
+            (deck * q) / 24,
+            cz - sin(a) * radiusAt,
+            0.78,
+            deck / 23,
+            0.75,
+            a,
+          );
+        }
+      }
       if (j === n) continue;
       let [px, pz] = at((j + 0.5) * span);
       box(1, px, h + span * 0.574, pz, span, span * 0.126, span * 0.23, yaw);
@@ -471,7 +555,7 @@ export function land(scene, uniforms) {
   }
   viaduct(-14, -26, 2.9, 6, 8, 3.12);
   viaduct(16, -37, -0.47, 5, 10.5, 4.7);
-  viaduct(-34, 22, 0.136, 4, 8, 4);
+  viaduct(-34, 25, 0.136, 4, 8, 4);
   // A sequence of rings marks places along the tide road.
   const gates = [
     [0.13, -11, 3.36, 0.06],
@@ -593,7 +677,7 @@ export function land(scene, uniforms) {
   for (const [px, py, pz, size, angle] of boulders) {
     if (size < 0.67) continue;
     if (py < 1.15 && flora() > 0.45) {
-      const pebble = new T.IcosahedronGeometry(1, 0);
+      const pebble = new T.IcosahedronGeometry(1, 1);
       pebble.scale(size * 0.47, size * (0.38 + 0.34 * flora()), size * 0.75);
       mesh(
         pebble,
@@ -658,10 +742,10 @@ export function glow(scene, uniforms, lights) {
       transparent: true,
       blending: T.AdditiveBlending,
       uniforms,
-      vertexShader: `uniform float pixels,tick; attribute float strength;varying float lum;
+      vertexShader: `uniform float pixels,tick,weather; attribute float strength;varying float lum;
    void main(){
     vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;
-    lum=.91+.09*cos(position.x*41.+tick*2.3);
+    lum=(1.-.96*weather)*(.91+.09*cos(position.x*41.+tick*2.3));
     gl_PointSize=clamp(strength*pixels/max(-v.z,.1),1.8,240.);
     gl_Position.z-=.017;
    }`,

@@ -1,5 +1,5 @@
 // A small, dependency-free, 3D point renderer. Coordinates are quantized by src/clouds.py.
-export const COUNT = 168000;
+export const COUNT = 100000;
 const vertex = `#version 300 es
 precision highp float;
 layout(location=0) in vec2 prevXY;
@@ -50,12 +50,15 @@ void main(){
   float speed=hand.w*1.6;
   pos+=turn(offset/(d+.0001),push*(1.5+.4*k)+.6*sin(speed+k*6.28))*push*span;
   pos+=push*span*vec2(sin(speed+h*23.),cos(speed+k*11.))*.36;
-  pos+=span*.0045*vec2(sin(t*1.7+19.*h),cos(t*1.4+17.*k));
+  float photo=mix(step(3.5,info.x),step(3.5,info.y),u);
+  pos+=span*mix(.0045,.00155,photo)*vec2(sin(t*1.7+19.*h),cos(t*1.4+17.*k));
   float flicker=.78+.23*sin(h*98.+t*(1.+k*3.));
   float rare=pow(j,155.);
   float s=(.81+1.13*k+rare*2.67)*sqrt(span/283.);
-  size=clamp(s*2.32,2.,16.);
-  light=pow(max(color,vec3(.0)),vec3(2.02))*(.27+1.66*h*h)*(.38+1.78*rare)*flicker*sqrt(span/317.);
+  size=clamp(s*2.79,2.,16.);
+  light=pow(max(color,vec3(.0)),vec3(2.02))*(.336+1.89*h*h)*(.38+1.78*rare)*flicker*sqrt(span/317.);
+  // Preserve thin dark features when the visitor's own image settles.
+  light=mix(light,pow(color,vec3(1.84))*(.277+.38*h+.64*rare)*(.9+.20*flicker)*sqrt(span/317.),photo);
   light*=1.+.55*push;
   gl_Position=vec4(pos*2./clock.xy,0.,1.);
   gl_PointSize=size;
@@ -82,14 +85,16 @@ const develop = `#version 300 es
 precision highp float;
 uniform sampler2D base;
 uniform vec2 resolution;
-uniform float time;
+uniform float time,portrait;
 in vec2 uv;
 out vec4 col;
 float rnd(vec2 x){vec3 p=fract(x.xyx*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 void main(){
   vec3 sharp=textureLod(base,uv,0.).rgb;
   vec3 color=sharp*1.51+.67*textureLod(base,uv,1.).rgb+.76*textureLod(base,uv,2.).rgb+.94*textureLod(base,uv,4.).rgb+1.10*textureLod(base,uv,5.).rgb;
-  color=pow(1.-exp(-color*1.18),vec3(.685));
+  vec3 relief=sharp*1.92+1.26*textureLod(base,uv,1.).rgb+1.59*textureLod(base,uv,2.).rgb+.59*textureLod(base,uv,3.).rgb+.28*textureLod(base,uv,4.).rgb;
+  color=mix(color,relief,portrait);
+  color=pow(1.-exp(-color*1.18),vec3(mix(.685,.729,portrait)));
   float r=length(uv-.5);
   color+=vec3(.011,.018,.04)+vec3(.016,.034,.062)*exp(-10.*r*r);
   vec2 p=gl_FragCoord.xy/(resolution.y*.036);
@@ -131,7 +136,8 @@ export class Sky {
     this.bindings = {};
     for (const k of ['clock', 'hand', 'info', 'camera'])
       this.bindings[k] = gl.getUniformLocation(this.draw, k);
-    for (const k of ['resolution', 'time']) this.bindings[k] = gl.getUniformLocation(this.paint, k);
+    for (const k of ['resolution', 'time', 'portrait'])
+      this.bindings[k] = gl.getUniformLocation(this.paint, k);
     this.clouds = [];
     this.fbo = gl.createFramebuffer();
     this.tex = gl.createTexture();
@@ -197,6 +203,7 @@ export class Sky {
     gl.useProgram(this.paint);
     gl.uniform2f(u.resolution, w, h);
     gl.uniform1f(u.time, still ? 0 : t);
+    gl.uniform1f(u.portrait, (from === 4 ? 1 - m : 0) + (to === 4 ? m : 0));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }

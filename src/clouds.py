@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 BASE = Path(__file__).resolve().parents[1]
-SIZE = 168000
+SIZE = 100000
 
 
 def unique_sample(key, frame):

@@ -12,13 +12,66 @@ void main(){
 const grade = `varying vec2 tc;
 uniform sampler2D capture,nearGlow,midGlow,farGlow,broad;
 uniform vec3 solar;uniform float aspect,timeOfDay;
-uniform float burst,focus;
+uniform float send,powered,spin,tick,raySpread;
+uniform mat3 toWorld;
+uniform vec3 eye;
+// Integrate the rotating beam only through visible air, from the lens
+// to the first surface. Narrow the interval about its nearest approach.
+float beacon(vec2 ndc,float depth){
+   if(powered<.001) return 0.;
+   vec3 ray=toWorld*vec3(ndc*vec2(aspect,1.)*raySpread,-1.);
+   float extent=length(ray)*depth;
+   ray=normalize(ray);
+   vec3 origin=eye-vec3(-6.4,8.45,-8.2);
+   vec3 axis=vec3(-sin(spin),0.,-cos(spin));
+   float along=dot(axis,origin), speed=dot(axis,ray);
+   vec3 v=origin-axis*along, d=ray-axis*speed;
+   float w=dot(d,d), nearest=clamp(-dot(v,d)/max(w,.00001),.0,extent);
+   vec3 rad=v+d*nearest;
+   if(dot(rad,rad)>42.)return .0;
+   float foot=clamp(along+nearest*speed,0.,52.);
+   float width=.257+.057*foot;
+   float spread=2.32*width/max(.073,sqrt(w)-.042);
+   float lo=max(.0,nearest-spread), hi=min(extent,nearest+spread);
+   if(hi<lo+.0001) return 0.;
+   float stride=(hi-lo)/18., glow=0.;
+   for(int j=0;j<18;j++){
+     float t=lo+stride*(.5+float(j));
+     float stepLength=along+t*speed;
+     vec3 q=v+d*t;
+     float sigma=.246+.056*max(0.,stepLength);
+     float optical=exp(-dot(q,q)/(sigma*sigma));
+     float taper=smoothstep(.44,1.46,stepLength)*(1.-smoothstep(12.,54.,stepLength));
+     glow+=optical*taper*stride*exp(-.054*max(0.,stepLength))/sigma;
+   }
+   float facing=pow(max(0.,-speed),12.);
+   float energy=(.306+.57*send)*powered;
+   return (1.-exp(-glow*.12))*energy*(5.36+1.49*facing);
+}
+uniform float burst,focus,weather,focal;
+uniform sampler2D depth;
+float zDepth(vec2 uv){return .064/(1.-texture2D(depth,uv).x*.999854545);}
 vec3 tone(vec3 v){
  vec3 top=max(vec3(0.),v-.77);
  return min(vec3(.77),v)+.23*(1.-exp(-top*4.35));
 }
 void main(){
- vec3 source=texture2D(capture,tc).rgb;
+ vec3 source=clamp(texture2D(capture,tc).rgb,0.,5.);
+ if (focal>.0){
+   float z=zDepth(tc);
+   float blur=clamp(abs(focal-z)/z-.05,0.,1.);
+   vec3 scatter=vec3(0.);float sum=0.;
+   for(int j=0;j<28;j++){
+     float k=float(j)+.5;
+     vec2 off=vec2(cos(k*2.4)/aspect,sin(k*2.4))*sqrt(k/28.);
+     vec2 sampleUV=tc+off*blur*.015;
+     float amount=smoothstep(-.08,.12,abs(focal/zDepth(sampleUV)-1.)-.16*blur);
+     vec3 col=clamp(texture2D(capture,sampleUV).rgb,0.,5.);
+     float w=amount*(.5+max(col.r,col.b));
+     scatter+=col*w;sum+=w;
+   }
+   source=(scatter+source)/(1.+sum);
+ }
  vec3 sharp=texture2D(nearGlow,tc).rgb;
  vec3 mid=texture2D(midGlow,tc).rgb;
  vec3 diffuse=texture2D(farGlow,tc).rgb;
@@ -38,8 +91,11 @@ void main(){
  vec2 c=tc-.5;
  float vignet=clamp(dot(c,c)*1.48,0.,1.);
  vec3 color=source;
+ float beam=beacon(2.*tc-1.,zDepth(tc));
+ color+=mix(vec3(.387,.726,1.),vec3(1.,.64,.317),weather)*beam;
  color=max((color-vec3(.235,.199,.165))*vec3(1.144,1.153,1.139)+vec3(.217,.19,.162),vec3(.001));
- color+=bloom*.60+shafts;
+ color+=bloom*(.60+.44*weather)+shafts*(1.-weather);
+ color+=weather*vec3(.011,.038,.049);
  float luminance=dot(color,vec3(.229,.639,.132));
  color=mix(vec3(luminance),color,1.107);
  color=tone(max(color,vec3(.004)))+vec3(.004,.009,.022);
@@ -54,6 +110,7 @@ export function lens(renderer, u, offline) {
   const msaa =
     renderer.capabilities.maxSamples >= 4 && (offline || !matchMedia('(pointer:coarse)').matches);
   const target = new T.WebGLRenderTarget(2, 2, { type, samples: msaa ? 4 : 0 });
+  target.depthTexture = new T.DepthTexture(2, 2);
   const pyramid = Array.from(
     { length: 6 },
     () => new T.WebGLRenderTarget(2, 2, { type, depthBuffer: false }),
@@ -74,6 +131,13 @@ export function lens(renderer, u, offline) {
   const solar = new T.Vector3(),
     finish = mat(grade, {
       solar: { value: solar },
+      eye: { value: new T.Vector3() },
+      toWorld: { value: new T.Matrix3() },
+      raySpread: { value: 1 },
+      powered: u.powered,
+      send: u.send,
+      spin: u.spin,
+      tick: u.tick,
       capture: { value: target.texture },
       aspect: { value: 1 },
       nearGlow: { value: pyramid[0].texture },
@@ -83,6 +147,9 @@ export function lens(renderer, u, offline) {
       timeOfDay: u.timeOfDay,
       burst: u.burst,
       focus: u.focus,
+      weather: u.weather,
+      focal: u.focal,
+      depth: { value: target.depthTexture },
     });
   const ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const q = new T.Mesh(new T.PlaneGeometry(2, 2), reduce);
@@ -111,6 +178,9 @@ export function lens(renderer, u, offline) {
       0.5 + 0.5 * solar.y,
       solar.z < 1 && Math.abs(solar.x) < 1.18 && Math.abs(solar.y) < 1.1 ? 1 : 0,
     );
+    finish.uniforms.eye.value.copy(camera.position);
+    finish.uniforms.toWorld.value.setFromMatrix4(camera.matrixWorld);
+    finish.uniforms.raySpread.value = 1 / camera.projectionMatrix.elements[5];
     q.material = finish;
     renderer.setRenderTarget(null);
     renderer.render(q, ortho);

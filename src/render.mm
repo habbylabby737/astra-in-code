@@ -65,7 +65,7 @@ int main(int argc, const char *argv[]) {
                                                 error:&err];
         check(data.length == FACE * 24, @"Run src/seed.py first.");
         NSData *performance = [NSData dataWithContentsOfFile:@"work/performance.bin"];
-        check(performance.length == 576 * 2 * 4, @"Run src/score.py first.");
+        check(performance.length == 1890 * 2 * 4, @"Run src/score.py first.");
         auto cues = (const float *)performance.bytes;
         Buffer head = [gpu newBufferWithBytes:data.bytes
                                        length:data.length
@@ -95,7 +95,7 @@ int main(int argc, const char *argv[]) {
         for (int f = first; f < end; f += step) {
             @autoreleasepool {
                 Scene params = {
-                    w, h, f / 30.f, shutter, count, cues[(f % 576) * 2], cues[(f % 576) * 2 + 1]};
+                    w, h, f / 30.f, shutter, count, cues[(f % 1890) * 2], cues[(f % 1890) * 2 + 1]};
                 auto cmd = [queue commandBuffer];
                 auto blit = [cmd blitCommandEncoder];
                 for (Buffer buf in @[ depth, light ])
