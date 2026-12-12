@@ -2,7 +2,9 @@
 
 **How do you say goodbye in three notes?**
 
-[Watch and take over the camera](https://astra-in-code.jesus-is-god.chatgpt.site/) · [Portrait Studio](https://astra-in-code.jesus-is-god.chatgpt.site/studio.html) · [Download both HD editions](https://github.com/habbylabby737/astra-in-code/releases/tag/v3.1.0) · [Download the full source](https://github.com/habbylabby737/astra-in-code/archive/refs/tags/v3.1.0.zip)
+[Watch and take over the camera](https://astra-in-code.jesus-is-god.chatgpt.site/) · [Portrait Studio](https://astra-in-code.jesus-is-god.chatgpt.site/studio.html) · [Download both HD editions](https://github.com/habbylabby737/astra-in-code/releases/tag/v3.1.0) · [Source ZIP](https://github.com/habbylabby737/astra-in-code/archive/refs/heads/main.zip)
+
+**[Download the complete edition](https://github.com/habbylabby737/astra-in-code/releases/download/v3.1.0/Astra-6.3-Complete.zip)** · [Soundtrack and stems](https://github.com/habbylabby737/astra-in-code/releases/download/v3.1.0/Astra-Soundtrack.zip) · [Storyboard, walkthrough and production notes](extras/README.md)
 
 [![An enormous, luminous whale crosses the lighthouse at first light. Play The Fourth Note.](studio.jpg)](https://astra-in-code.jesus-is-god.chatgpt.site/)
 
@@ -43,9 +45,15 @@ At 30 fps the master runs **1,890 frames**. From frame **1,335** at 44.50 second
 
 The browser uses the same Three.js geometry, shaders and camera cues as the master. It uses the small movie for audio, the pre-rendered Metal sequence and fallback playback. The final camera move settles at the same coordinates and simulation time where exploration begins. To see the whole film at full resolution, use the [1080p master](https://github.com/habbylabby737/astra-in-code/releases/download/v3.1.0/Astra-6.3.mp4).
 
+## Inside the download
+
+The complete edition includes the source tree, both 1080p films, 40 full-resolution stills, six lossless audio tracks, an interactive performance recording, a postcard and two portrait examples. The [production notes](extras/README.md) explain the signal, timing and recordings. The source ZIP includes the playable world and examples. Large HD movies, stills and WAV exports are available in the complete edition.
+
+[![Nine views of the interactive coast from the opening instrument to a word in the sky](extras/Astra-world.jpg)](extras/README.md)
+
 ## Run locally
 
-The browser files and bundled engine are included. With Node 24 run `npm start` from the project root and visit [localhost](http://127.0.0.1:8613/). The preview server binds to loopback and supports seeking. Set `PORT` to choose another port.
+The browser files and bundled engine are included. With Node 24 run `npm start` from the project root and visit [localhost](http://127.0.0.1:8613/). The preview server binds to loopback and supports seeking. Playback and exploration run locally with the files in the download. Installing build dependencies and opening external links require a connection. Set `PORT` to choose another port.
 
 ## Rebuild the film
 

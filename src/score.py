@@ -1,5 +1,6 @@
 """The Fourth Note. Multitrack synthesis at 48 kHz. Run from the project root."""
 
+import argparse
 import json
 from pathlib import Path
 
@@ -19,7 +20,7 @@ TAU = 2 * np.pi
 CUES = [(start, key) for start, end, key, textSpeed, text in script]
 
 
-def make_mix():
+def make_mix(*, stems=False):
     WORK.mkdir(exist_ok=True)
     rng = np.random.default_rng(7311)
     music, fx, dialogue, wet = np.zeros((4, SAMPLES, 2))
@@ -347,6 +348,14 @@ def make_mix():
     music *= (1.0 - 0.91 * smooth((t - 50.08) / 0.61) * smooth((52.47 - t) / 0.25))[
         :, None
     ]
+    if stems:
+        # A listening copy without the dips that make room for dialogue.
+        folder = WORK / "stems"
+        folder.mkdir(exist_ok=True)
+        score = np.tanh(1.59 * music)
+        score *= 0.811 / np.max(np.abs(score))
+        score *= smooth((DURATION - t) / 0.41)[:, None] * smooth(t / 0.014)[:, None]
+        sf.write(folder / "Score.wav", score, SR, subtype="PCM_24")
     # Studio gets the expansion phrase, without narration.
     reprise = music[int(35.6 * SR) : int(41.9 * SR)].copy()
     sf.write(
@@ -392,6 +401,17 @@ def make_mix():
     env = ndimage.uniform_filter1d(np.clip((env - 0.008) * 8.0, 0, 1), 3800)
     duck = ndimage.uniform_filter1d(ndimage.maximum_filter1d(env, 6500), 8640)
     music *= 1.0 - 0.41 * duck[:, None]
+    if stems:
+        # The three stereo buses share the same starting sample. Preserve
+        # their relative gains before the final nonlinear mastering stage.
+        for name, samples in (
+            ("Music", music),
+            ("Effects", fx),
+            ("Dialogue", dialogue),
+        ):
+            if not np.isfinite(samples).all() or np.max(np.abs(samples)) >= 1:
+                raise ValueError(f"{name} cannot be represented as 24-bit PCM")
+            sf.write(folder / f"{name}.wav", samples, SR, subtype="PCM_24")
     master = np.tanh(1.59 * (music + fx + dialogue))
     master *= 0.811 / np.max(abs(master))
     master *= smooth((DURATION - t) / 0.41)[:, None] * smooth(t / 0.014)[:, None]
@@ -436,4 +456,10 @@ def make_mix():
 
 
 if __name__ == "__main__":
-    make_mix()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--stems",
+        action="store_true",
+        help="also export the score and three synchronized stems to work/stems",
+    )
+    make_mix(stems=parser.parse_args().stems)
