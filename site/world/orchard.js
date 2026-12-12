@@ -175,12 +175,18 @@ export function orchard(scene, u) {
     home.y+=.54*sin(3.14159*progress);
     float send=smoothstep(phase*.68,.78+.22*phase,blossom);
     if(phase<.64)send=0.;
-    vec3 p=mix(home,message,send);
+    // At the instrument the distant lettering lines up with the rim.
+    // Settle the points into the opening as the listener comes ashore.
+    float returning=smoothstep(-10.,7.9,cameraPosition.z)*(1.-smoothstep(2.9,8.,abs(cameraPosition.y)));
+    vec3 inscription=message;
+    inscription.xy=mix(message.xy,vec2(message.x*.92,6.07+(message.y-16.8)*.88),returning);
+    vec3 p=mix(home,inscription,send);
     p+=sin(3.14159*send)*vec3(4.3*cos(a),3.+3.4*sin(3.*a),6.4*sin(a+position.z));
     p+=.032*vec3(sin(tick+a),cos(tick+a),0.)*send;
     vec4 eye=viewMatrix*vec4(p,1.);
     power=progress*(.46+.41*sin(angle*1.49+a)+.43*chord);
     power*=1.+1.31*sin(3.14159*progress);
+    power*=1.-returning*(.43*send+.57*(1.-send));
     entropy=phase;formed=send;
     gl_Position=projectionMatrix*eye;
     gl_PointSize=clamp(((.16+.22*pow(phase,7.)+.29*pow(1.-phase,4.)))*(1.-.58*send)*pixels/max(1.,-eye.z),2.65,33.);

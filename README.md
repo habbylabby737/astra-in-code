@@ -2,7 +2,7 @@
 
 **How do you say goodbye in three notes?**
 
-[Watch and take over the camera](https://astra-in-code.jesus-is-god.chatgpt.site/) · [Portrait Studio](https://astra-in-code.jesus-is-god.chatgpt.site/studio.html) · [Download the two HD films](https://github.com/habbylabby737/astra-in-code/releases/tag/v3.0.0) · [Download the full source](https://github.com/habbylabby737/astra-in-code/archive/refs/tags/v3.0.0.zip)
+[Watch and take over the camera](https://astra-in-code.jesus-is-god.chatgpt.site/) · [Portrait Studio](https://astra-in-code.jesus-is-god.chatgpt.site/studio.html) · [Download both HD editions](https://github.com/habbylabby737/astra-in-code/releases/tag/v3.1.0) · [Download the full source](https://github.com/habbylabby737/astra-in-code/archive/refs/tags/v3.1.0.zip)
 
 [![An enormous, luminous whale crosses the lighthouse at first light. Play The Fourth Note.](studio.jpg)](https://astra-in-code.jesus-is-god.chatgpt.site/)
 
@@ -12,7 +12,7 @@ An independent short for the [GPT‑6.3 Astra debut](https://openai.com/index/in
 
 ## When she says “Your turn”
 
-1. Play the film with sound, or follow the captions. After 63 seconds the camera is yours. Tap the glass lamps or play **1 2 3** on a keyboard. Then wait. Try leaving a longer pause between the first two notes.
+1. Play the film with sound, or follow the captions. After 63 seconds the camera is yours. Tap the glass lamps or play **1 2 3** on a keyboard. Then wait. Try interrupting the reply once. Then listen all the way through. Play just the extra note back and wait for the light to go out.
 2. Choose **Walk through the ring**, or walk with **WASD** or the arrows. Drag to look around. Tap a spot to walk there. Tap a whale to fly with it. Steer with the movement keys or the touch compass. Each whale carries a note of your melody. Tap a different whale or press **1–5** to follow it. Tap the sky or press **R** to follow again.
 3. At the tree, choose **Write in the sky**. Your last phrase travels with you, up to eight notes. Choose **Add reply** if there’s room for the note the whale added. Keep the melody, edit it, or clear it to let a word play itself. Choose **Light the sky**. Save a clean view with the camera or copy a link to send someone their own sky.
 4. Tap the lighthouse or press **T** to take the watch. Send your melody out to sea. To replace it, tap the water or play **1–8** from the gallery. Choose **Send melody** to hear it come back.
@@ -41,7 +41,7 @@ Brightness and local contrast keep detail in shadow while a separate depth map s
 
 At 30 fps the master runs **1,890 frames**. From frame **1,335** at 44.50 seconds to frame **1,524** at 50.80 seconds the transformation takes **189 frame intervals**, exactly **6.3 seconds**. Metal dispatches **6,300,000 particle IDs**. Of those, 3,520,000 sample the head. The rest include corneas, teeth, hair, orbital trails and stars. Some points sit behind others or outside the camera.
 
-The browser uses the same Three.js geometry, shaders and camera cues as the master. It uses the small movie for audio, the pre-rendered Metal sequence and fallback playback. The final camera move settles at the same coordinates and simulation time where exploration begins. To see the whole film at full resolution, use the [1080p master](https://github.com/habbylabby737/astra-in-code/releases/download/v3.0.0/Astra-6.3.mp4).
+The browser uses the same Three.js geometry, shaders and camera cues as the master. It uses the small movie for audio, the pre-rendered Metal sequence and fallback playback. The final camera move settles at the same coordinates and simulation time where exploration begins. To see the whole film at full resolution, use the [1080p master](https://github.com/habbylabby737/astra-in-code/releases/download/v3.1.0/Astra-6.3.mp4).
 
 ## Run locally
 
@@ -73,7 +73,7 @@ npm test
 .venv/bin/python checks/movie.py work/browser-check/Starlight.mp4 --remix
 ```
 
-The last check needs a successful browser export. It decodes all 189 frames of the 720 × 900 portrait and verifies matching 6.3-second video and stereo audio. The browser test covers the handoff, lamp targets on portrait and landscape screens, separate phrases, the whale’s interrupted reply, tower recording, flight, gifting, trips to Studio and back, keyboard input, reduced motion, delayed loading, no-WebGL playback, photo export and requests during personalization. `npm run engine` rebundles the pinned Three.js module.
+The last check needs a successful browser export. It decodes all 189 frames of the 720 × 900 portrait and verifies matching 6.3-second video and stereo audio. The browser test covers the handoff, lamp targets on portrait and landscape screens, separate phrases, the whale’s interrupted reply, a second ending in harmony, tower recording, flight, gifting, trips to Studio and back, keyboard input, reduced motion, delayed loading, no-WebGL playback, photo export and requests during personalization. `npm run engine` rebundles the pinned Three.js module.
 
 [Reference hashes](SHA256SUMS) cover the released movies, score, point buffers, mesh and raw master frames. Different GPUs, browser versions and encoders can produce different bytes. `node hosting/build.mjs` constructs the Sites Worker and checks the response bytes and headers, missing-page route and movie ranges. Keep `robots.txt`, the initial HTML robots metadata and site-wide `X-Robots-Tag` in the build. These crawler directives are voluntary.
 

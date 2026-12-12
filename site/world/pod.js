@@ -344,19 +344,21 @@ export function pod(scene, u) {
   // In the station current the singer turns broadside to listen. Ease
   // back into the migrating pod as the visitor sets out. The scene,
   // reflections, the flying camera and the ears all use the same path.
-  let attention = 0,
+  let company = 0,
+    attention = 0,
     gallery = 0,
     approach = 0;
   const bank = new T.Quaternion(),
     pose = new T.Euler();
-  function listen(station, tower, calling, dt, still) {
+  function listen(station, tower, calling, dt, still, together = 0) {
     const damp = (rate) => (still ? 1 : 1 - Math.exp(-dt * rate));
+    company += ((station ? together : 0) - company) * damp(station ? 1.5 : 0.97);
     attention += ((station || tower ? 1 : 0) - attention) * damp(station || tower ? 1.13 : 0.83);
     gallery += ((tower ? 1 : 0) - gallery) * damp(1.54);
     approach += ((calling ? 1 : 0) - approach) * damp(calling ? 1.48 : 0.61);
   }
   function reset() {
-    attention = gallery = approach = 0;
+    company = attention = gallery = approach = 0;
   }
   let path = (i, t, cruise = false) => {
     const a = 0.066 * t - 0.353 - i * 0.43;
@@ -371,13 +373,24 @@ export function pod(scene, u) {
         0.83 * sin(0.48 * t + i),
       -cos(b) * r - 10 + i * 1.41,
     );
+    // Two smaller whales leave the migration path and settle at different
+    // depths around the caller. Listen to where each harmony comes from.
+    if (!cruise && !u.film.value && company > 0.0001 && (i === 1 || i === 2)) {
+      const right = i === 2;
+      const target = new T.Vector3(
+        (right ? 7.34 : -6.6) + 1.34 * sin(t * 0.23 + i),
+        (right ? 7.56 : 6.69) + 0.54 * cos(t * 0.78 + i) + 0.62 * u.reply.value,
+        (right ? -34 : -32) + 1.65 * sin(t * 0.33 + i),
+      );
+      return p.lerp(target, T.MathUtils.smootherstep(company, right ? 0.09 : 0, right ? 1 : 0.87));
+    }
     if (i || cruise || u.film.value || attention < 0.0001) return p;
     const note = u.reply.value;
     const heave = 0.85 * sin(0.61 * t) + 0.4 * cos(0.31 * t);
     const toward = approach * (1.8 + 0.56 * sin(t * 0.35)) + 0.43 * note;
     const perch = new T.Vector3(
       2.7 + 2.35 * sin(0.226 * t + 1.7) - 2.32 * gallery,
-      11.95 + heave + 1.4 * gallery - 0.69 * toward + 0.75 * u.chime.value,
+      11.95 + heave + 0.58 * company + 1.4 * gallery - 0.69 * toward + 0.75 * u.chime.value,
       -27.6 - 4.9 * gallery + 1.23 * toward + 2.09 * cos(0.37 * t),
     );
     return p.lerp(perch, T.MathUtils.smootherstep(attention, 0, 1));
@@ -405,6 +418,15 @@ export function pod(scene, u) {
         -Math.asin(v.y) * 0.74,
         'YZX',
       );
+      if ((i === 1 || i === 2) && company > 0.0001 && !u.film.value) {
+        pose.set(
+          0.19 * cos(0.655 * t + i),
+          (i === 1 ? 2.77 : 0.21) + 0.32 * cos(t * 0.28 + i),
+          0.17 * sin(t * 0.49 + i),
+          'YZX',
+        );
+        m.quaternion.slerp(bank.setFromEuler(pose), T.MathUtils.smootherstep(company, 0, 0.9));
+      }
       if (!i && attention > 0.0001 && !u.film.value) {
         pose.set(
           0.19 * sin(0.57 * t) + 0.26 * u.chime.value,

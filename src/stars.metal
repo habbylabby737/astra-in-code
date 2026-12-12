@@ -334,7 +334,7 @@ Star portrait(uint i, float3 a, float3 b, float t, device const Vertex *mesh,
     float recognition =
         ramp(6.64, 7.41, pause) * (1. - .3 * ramp(8.9, 9.8, pause));
     float lidAt = pause - 7.868 + .012 * right;
-    float natural = bell(lidAt, lidAt < 0. ? .051 : .084);
+    float natural = bell(lidAt, lidAt < 0. ? .057 : .098);
     // The eyes leave the listener a few frames before the head does.
     // The same muscles lift the cheeks and soften the lower lids.
     nervous = bell(f - 1559., 8.) + .71 * bell(f - 1603., 7.);
@@ -401,8 +401,8 @@ Star portrait(uint i, float3 a, float3 b, float t, device const Vertex *mesh,
     tilt += .055 * bell(f - 1561., 8.4);
     roll -= .04 * bell(f - 1553., 11.3);
     roll += .025 * bell(f - 1612., 13.1);
-    open *= 1. - .078 * bell(f - 1536., 6.) + .071 * bell(f - 1611., 13.);
-    question += .296 * bell(f - 1615., 11.) + .14 * bell(f - 1558., 5.);
+    open *= 1. - .078 * bell(f - 1536., 6.) - .064 * bell(f - 1614., 12.);
+    question += .152 * bell(f - 1615., 11.) + .14 * bell(f - 1558., 5.);
     frown += .31 * bell(f - 1564., 6.);
     // A gathering breath as she tries out her name, then the relief
     // of having said it. The eyes find the viewer before the head.
@@ -425,13 +425,18 @@ Star portrait(uint i, float3 a, float3 b, float t, device const Vertex *mesh,
              .37 * bell(f - 1605., 8.3) + .28 * bell(f - 1633., 6.9) -
              .061 * listen;
     float catchBreath = bell(f - 1605., 5.7);
-    kindness += .31 * listen - .185 * catchBreath;
-    question += .392 * catchBreath + .176 * listen;
-    open *= 1. + .07 * catchBreath - .031 * listen;
+    kindness += .31 * listen - .085 * catchBreath;
+    question += .235 * catchBreath + .176 * listen;
+    open *= 1. + .016 * catchBreath - .031 * listen;
     roll -= .034 * catchBreath + .044 * listen;
     tilt += .035 * listen;
     yaw -= .067 * listen;
     jaw += .116 * bell(f - 1651., 5.3) + .45 * bell(f - 1664., 3.1);
+    // Let the lids follow the downward glance.
+    open *= 1. - .13 * bell(f - 1561., 6.5) - .041 * bell(f - 1582., 7.);
+    // A little squint during the turn. Release the lids as she
+    // recognises the person behind the glass.
+    open *= 1. - (.079 + .013 * right) * bell(f - 1618., 6.8);
     blink = natural;
   }
   if (i < 3520000u) {
@@ -476,7 +481,7 @@ Star portrait(uint i, float3 a, float3 b, float t, device const Vertex *mesh,
       float cheek = bell(ax - .407, .174) * bell(p.y + .267, .187) * faceMask;
       float inner = bell(ax - .216, .142);
       float liftBrow = .038 * breathe * (.26 + .85 * inner) +
-                       .072 * question * (.87 - .18 * sign(p.x)) -
+                       .065 * question * (.87 - .28 * sign(p.x)) -
                        .024 * nervous;
       lift += liftBrow * .875;
       p.y += brow * liftBrow;
@@ -652,9 +657,9 @@ Star portrait(uint i, float3 a, float3 b, float t, device const Vertex *mesh,
                   .009 * ramp(1605., 1610., f) - .012 * ramp(1613., 1617., f) -
                   .009 * bell(f - 1545., 4.) + .008 * bell(f - 1631., 4.) -
                   .003 * bell(f - 1650., 6.);
-      centre.y += .009 * bell(f - 1543., 4.6) - .009 * bell(f - 1562., 5.5) -
+      centre.y += .009 * bell(f - 1543., 4.6) - .005 * bell(f - 1562., 5.5) -
                   .007 * ramp(1606., 1610., f) + .007 * ramp(1612., 1616., f);
-      centre.y += .003 * ramp(1622., 1630., f) - .013 * bell(f - 1562., 5.1);
+      centre.y += .003 * ramp(1622., 1630., f) - .004 * bell(f - 1562., 5.1);
       centre.y -= .021 * bell(f - 1520., 5.6) - .007 * bell(f - 1534., 6.2);
     }
     if (elapsed > 40.) {
@@ -662,7 +667,7 @@ Star portrait(uint i, float3 a, float3 b, float t, device const Vertex *mesh,
       centre.x += .006 * bell(f - 1584., 6.) - .003 * bell(f - 1598., 4.);
     }
     float2 v = q - centre;
-    float r = length(v);
+    float r = length(v) * (elapsed > 40. ? 1.053 : 1.);
     float e = side * q.x / .150;
     float aperture = saturate(1. - e * e);
     float line = .011 * e - .003;
@@ -735,6 +740,9 @@ Star portrait(uint i, float3 a, float3 b, float t, device const Vertex *mesh,
       col +=
           window * HONEY * .0067 * bell(length(v - float2(.025, -.011)), .0048);
     }
+    if (elapsed > 40.)
+      col += window * float3(.00156, .0014, .00122) * ramp(.061, .08, r) *
+             aperture;
     col += PEARL * .00058 * bell(q.y - lowerLid, .0024) * aperture * open;
     // Reuse the corneal samples outside the opening for a curved lid.
     // Keep their depth continuous across the entire blink.

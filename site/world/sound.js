@@ -250,7 +250,43 @@ export function orchestra() {
     source.start(at, Math.abs(noise()) * 5);
     source.stop(at + fall + 0.02);
   }
-  function note(n, power = 0.152, pan = 0, reply = false, sustained = false) {
+  // A weighted lever, the bronze frame and the glass don't ring at the same
+  // pitch. Let the key return against felt after the clear attack.
+  function mechanism(pan, pitch, breaker = false) {
+    if (!ctx || !enabled) return;
+    const t = ctx.currentTime,
+      drift = 1 + noise() * 0.019;
+    const impact = (hz, start, amplitude, fall, bend = 0) => {
+      const mode = ctx.createOscillator(),
+        at = t + start;
+      const g = route(mode, 0, pan, 0.21);
+      mode.frequency.setValueAtTime(hz * drift * (1 + bend), at);
+      mode.frequency.exponentialRampToValueAtTime(hz * drift, at + 0.022);
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(amplitude, at + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.00002, at + fall);
+      mode.start(at);
+      mode.stop(at + fall + 0.007);
+    };
+    const mass = breaker ? 1.4 : 1;
+    const fall = breaker ? 0.115 : 0.136 + 0.013 * noise();
+    contact(t, 430, 1, pan, 0.36 * mass, 0.002, 0.09);
+    contact(t + 0.012, 1870, 1.6, pan, 0.14 * mass, 0.002, 0.051);
+    impact(breaker ? 60 : 87, 0.006, 0.125 * mass, 0.286, 0.67);
+    impact(breaker ? 138 : 209, 0.013, 0.07 * mass, 0.159, 0.25);
+    impact(breaker ? 336 : 527, 0.012, 0.036 * mass, 0.162);
+    contact(t + fall, 264, 1.1, pan, 0.3 * mass, 0.003, 0.114);
+    impact(144, fall, 0.049 * mass, 0.134, 0.34);
+    if (breaker) {
+      contact(t + 0.198, 803, 0.6, pan, 0.22, 0.006, 0.2);
+      impact(78, 0.201, 0.17, 0.367, 0.47);
+      return;
+    }
+    impact(pitch * 5.19, 0.023, 0.025, 0.26);
+    impact(pitch * 8.57, 0.023, 0.012, 0.21);
+    impact(pitch * 8.62, 0.023, 0.008, 0.18);
+  }
+  function note(n, power = 0.152, pan = 0, reply = false, sustained = false, delay = 0) {
     if (!ctx || !enabled) return;
     const x = ctx.createBufferSource();
     x.buffer = sample(n, reply, sustained);
@@ -261,7 +297,7 @@ export function orchestra() {
       contact(t + 0.014, 2790, 0.7, pan, 0.058, 0.004, 0.077);
       contact(t + 0.081, 1360, 1.3, pan, 0.036, 0.008, 0.092);
     }
-    x.start(t + (reply ? 0 : 0.022));
+    x.start(t + delay + (reply ? 0 : 0.022));
   }
   function call(base, span, pan, gain) {
     if (!ctx || !enabled) return;
@@ -428,5 +464,18 @@ export function orchestra() {
   function visibility(on) {
     if (ctx && enabled) (on ? ctx.resume() : ctx.suspend()).catch(() => {});
   }
-  return { open, enable, note, stepSound, call, say, clock, visibility, lift, touchdown, crossing };
+  return {
+    open,
+    enable,
+    note,
+    mechanism,
+    stepSound,
+    call,
+    say,
+    clock,
+    visibility,
+    lift,
+    touchdown,
+    crossing,
+  };
 }

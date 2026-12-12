@@ -108,6 +108,10 @@ let atDesk = true,
   played = 0,
   report = '',
   reportedAt = 0;
+let offered = null,
+  returning = null,
+  nightfall = null,
+  gathering = null;
 let first = true,
   stride = 0,
   companion = 0,
@@ -319,6 +323,7 @@ function resetWorld() {
   responded = 0;
   unfinished = null;
   lens.whales.reset();
+  offered = returning = nightfall = gathering = null;
   report = '';
   first = true;
   trip = null;
@@ -357,6 +362,7 @@ function resetWorld() {
   u.lamps.value.set(0, 0, 0, 0);
   for (let w of u.waves.value) w.set(0, 0, -9, 0);
   by('skyLabel').textContent = '';
+  by('skyLabel').hidden = false;
   canvas.setAttribute('aria-label', seaLabel);
   by('studio').setAttribute('href', 'studio.html');
   lens.camera.fov = lens.camera.userData.fov;
@@ -522,6 +528,7 @@ function travelTo(to, length, done) {
   };
 }
 function cancelAnswer() {
+  offered = returning = gathering = null;
   melody = [];
   answer = [];
   unfinished = null;
@@ -611,18 +618,25 @@ function lamp(i, reply, accent = false) {
   u.chord.value = accent ? 1.24 : 0.56;
   const pos = lampX[i] * 3.42;
   ripple(pos, reply ? -7 : 5, 1.48);
+  if (!reply) snd.mechanism(i * 0.22 - 0.33, 440 * 2 ** ((scaleNotes[i] - 69) / 12));
   snd.note(scaleNotes[i], accent ? 0.198 : reply ? 0.174 : 0.19, i * 0.22 - 0.33, reply, accent);
   if (accent) snd.call(118, 3.2, 0.31, 0.049);
 }
 function perform(i) {
   if (mode !== 'world' || trip || !atDesk) return;
   if (message.textContent) info('');
+  // Wait for a pause before interpreting a single note as a deliberate
+  // answer. A longer phrase must still be playable from any key.
+  const candidate = offered && offered.i === i && now < offered.until ? offered : null;
+  if (gathering) gathering = null;
   if (answer.length || now - played > 1.58) {
     const cut = answer.length ? answer.at(-1).i : null;
     cancelAnswer();
     unfinished = cut;
     lens.u.lamps.value.set(0, 0, 0, 0);
   }
+  returning = candidate;
+  offered = null;
   first = false;
   // A pause ends the phrase. Carry the melody the visitor just heard,
   // including its rhythm, without splicing in a previous experiment.
@@ -642,8 +656,66 @@ function perform(i) {
   report = '';
   lamp(i, false);
 }
+// The short gets its second ending when you echo the animal. The entire
+// exchange, including its note, can travel through the ring as one phrase.
+function nightWatch(previous) {
+  melody = [];
+  offered = returning = duet = null;
+  nightfall = now;
+  const notes = previous.tune.concat(previous.i);
+  const durations = previous.timing.concat(previous.gap);
+  tune = notes.slice(-8);
+  timing = durations.slice(-8);
+  keepPhrase();
+  let at = 1.73;
+  const voices = [];
+  for (let j = 0; j < notes.length; j++) {
+    if (j) at += j === notes.length - 1 ? 1.36 : limit(durations[j] * 0.001, 0.34, 1.14);
+    voices.push({ at, i: notes[j], last: j === notes.length - 1 });
+  }
+  gathering = { voices, finish: at };
+  snd.mechanism(-0.47, 0, true);
+  report = 'The light goes out.';
+  reportedAt = now;
+}
+function nightChorus() {
+  const t = now - nightfall;
+  const u = lens.u;
+  if (!gallery) u.powered.value = 1 - ease(t / 0.23);
+  u.timeOfDay.value = Math.max(u.timeOfDay.value, ease(t / 2.59));
+  if (!gathering) return;
+  const { voices, finish } = gathering;
+  while (voices.length && t >= voices[0].at) {
+    const { i, last } = voices.shift();
+    const note = scaleNotes[i];
+    lamp(i, true, last);
+    // Unlike a reflection, each new singer holds a different interval.
+    snd.note(note - 12, 0.123, -0.63, true, true, 0.17);
+    snd.note([57, 64, 59, 69][i], last ? 0.102 : 0.068, 0.65, true, true, last ? 0.67 : 0.32);
+    if (last) {
+      const f = 440 * 2 ** ((note - 69) / 12);
+      snd.call(f * 0.5, 5.8, -0.44, 0.043);
+      snd.call(f * 0.75, 5.25, 0.49, 0.038);
+      if (!lowMotion.matches) u.burst.value = 0.095;
+    }
+    report = last ? 'Three voices.' : 'Your melody, in harmony.';
+    reportedAt = now;
+  }
+  if (t >= finish + 1.4 && t < finish + 5.95)
+    report = '“I thought they came for the light.”  — Astra';
+  if (t >= finish + 5.95) {
+    gathering = null;
+    report = '';
+    reportedAt = now - 2.25;
+  }
+}
 function echo() {
+  if (nightfall !== null) nightChorus();
   if (melody.length && now - played >= 1.54) {
+    if (returning && melody.length === 1) {
+      nightWatch(returning);
+      return;
+    }
     const start = melody[0].at;
     answer = melody.map((n) => ({ i: n.i, at: n.at - start + now }));
     const tail = answer[answer.length - 1];
@@ -674,6 +746,14 @@ function echo() {
     if (e.finishing) report = 'The note you missed  ·  ' + (e.i + 1);
     if (e.extra) {
       responded++;
+      if (nightfall === null && !island)
+        offered = {
+          i: e.i,
+          gap: e.gap,
+          tune: tune.slice(),
+          timing: timing.slice(),
+          until: now + 21,
+        };
       if (tune.length < 8) duet = { i: e.i, gap: e.gap, phrase: tune.join('') };
       keepPhrase();
     }
@@ -756,6 +836,16 @@ function display() {
   const write = by('write');
   const becameAvailable = canWrite && write.hidden;
   const arriving = becameAvailable && !studioWord;
+  if (air && !by('skyLabel').hidden) {
+    by('skyLabel').hidden = true;
+    canvas.setAttribute(
+      'aria-label',
+      'Above the bay. Steer with the arrow keys. Choose a whale with keys 1 to 5. F lands.',
+    );
+  } else if (!air && by('skyLabel').hidden) {
+    by('skyLabel').hidden = false;
+    canvas.setAttribute('aria-label', seaLabel);
+  }
   if (!canWrite && !studioWord && by('skyLabel').textContent) by('skyLabel').textContent = '';
   write.hidden = !canWrite;
   label(write, studioWord ? 'Edit sky' : 'Write in the sky', studioWord ? 'Edit sky' : 'Write');
@@ -778,11 +868,12 @@ function display() {
     if (report && now - reportedAt < 2.21) msg = report;
     else if (now - startWatch < 10) msg = 'Tap the sea to play. Drag to look.';
   } else if (atDesk && !busy) {
-    if (answer.length || (report && now - reportedAt < 2.18)) msg = report;
+    if (gathering || answer.length || (report && now - reportedAt < 2.18)) msg = report;
     else if (melody.length && unfinished !== null) msg = '“I did that for 63 nights.”  — Astra';
     else if (melody.length) msg = 'You  ·  ' + melody.map((k) => k.i + 1).join('   ');
     else if (first)
       msg = sound ? 'Tap the lamps. Pause for an answer.' : 'Tap the lamps. Watch for a reply.';
+    else if (offered && now < offered.until) msg = 'Play ' + (offered.i + 1) + ' back. Then wait.';
     else if (responded && now - reportedAt < 7) msg = 'Take your melody through the ring.';
     else if (responded && now - reportedAt < 13)
       msg = mobile.matches
@@ -1295,6 +1386,7 @@ function update(dt, still) {
     melody.length || answer.length || outgoing.length || now - waterKeyAt < 1.6,
     dt,
     still,
+    nightfall !== null ? ease((now - nightfall - 0.51) / 3.42) : 0,
   );
   let advanced = 0;
   if (trip) {
@@ -1335,11 +1427,11 @@ function update(dt, still) {
     const side =
         23 +
         companion * 6 +
-        framing * (flightOffset + (ratio() < 0.84 ? -33.37 : -21.35 + 2.8 * sin(0.19 * clock))),
-      tail = framing * (flightSide + (ratio() < 0.84 ? 10.3 : 7.4 * sin(clock * 0.138)));
+        framing * (flightOffset + (ratio() < 0.84 ? -39.6 : -21.35 + 2.8 * sin(0.19 * clock))),
+      tail = framing * (flightSide + (ratio() < 0.84 ? 8.1 : 7.4 * sin(clock * 0.138)));
     const point = new T.Vector3(
       -side * sin(a) + tail * cos(a),
-      whale.y - 1.89 + 2.15 * sin(clock * 0.27),
+      whale.y + (companion ? 7.61 : -1.89) + 2.15 * sin(clock * 0.27),
       -10 + companion * 1.41 - side * cos(a) - tail * sin(a),
     );
     const l = still ? 1 : k * 0.48;
@@ -1350,7 +1442,7 @@ function update(dt, still) {
       const v = whale
         .add(new T.Vector3(cos(a) * 1.27, 0, -sin(a) * 1.27))
         .sub(new T.Vector3(x, y, z));
-      yaw = turn(yaw, Math.atan2(v.x, -v.z), still ? 1 : k * 0.55);
+      yaw = turn(yaw, Math.atan2(v.x, -v.z), still ? 1 : k * (ratio() < 0.84 ? 0.99 : 0.64));
       pitch = mix(pitch, Math.atan2(v.y, hypot(v.x, v.z)), still ? 1 : k * 0.58);
       roll = mix(roll, (still ? 0 : 0.048) * sin(clock * 0.24), k * 0.67);
     }
@@ -1450,8 +1542,11 @@ function update(dt, still) {
     offsetZ = lead.z - z;
   const distance = hypot(offsetX, lead.y - y, offsetZ);
   const bearing = (offsetX * cos(yaw) + offsetZ * sin(yaw)) / Math.max(1, distance);
-  const silence =
-    answer.length === 1 && answer[0].extra ? 1 - ease((answer[0].at - now - 0.54) / 0.49) : 0;
+  const silence = gathering
+    ? 1 - ease((now - nightfall - 1.25) / 1.23)
+    : answer.length === 1 && answer[0].extra
+      ? 1 - ease((answer[0].at - now - 0.54) / 0.49)
+      : 0;
   const singing = snd.clock(
     u.timeOfDay.value,
     imprint && !atDesk && !gallery && z < -8 && phase > 0.64,

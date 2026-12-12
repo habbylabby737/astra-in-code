@@ -133,6 +133,8 @@ async function exercise(browser, base) {
     .locator('#tip')
     .filter({ hasText: /Whale 3.*Your note 2/ })
     .waitFor();
+  assert.ok(await p.locator('#skyLabel').isHidden());
+  assert.match(await p.locator('#sea').getAttribute('aria-label'), /Above the bay/);
   await p.keyboard.press('5');
   await p
     .locator('#tip')
@@ -148,6 +150,7 @@ async function exercise(browser, base) {
   assert.equal(await p.locator('#flight').textContent(), 'Land');
   await click('flight');
   await wait('copy');
+  assert.match(await p.locator('#sea').getAttribute('aria-label'), /Astra/);
   await p.setViewportSize({ width: 375, height: 812 });
   await p.reload();
   await wait('copy');
@@ -173,6 +176,26 @@ async function exercise(browser, base) {
     .waitFor();
   await see('mobile-answer');
   await wait('ascend');
+  await p
+    .locator('#tip')
+    .filter({ hasText: /Play 1 back/ })
+    .waitFor();
+  await lamp.first().click();
+  await p
+    .locator('#tip')
+    .filter({ hasText: /light goes out/ })
+    .waitFor();
+  await see('light-out');
+  await p
+    .locator('#tip')
+    .filter({ hasText: /Three voices/ })
+    .waitFor();
+  await p
+    .locator('#tip')
+    .filter({ hasText: /came for the light/ })
+    .waitFor();
+  assert.match(await p.locator('#studio').getAttribute('href'), /^studio\.html#notes=30&beat=\d+$/);
+  await see('chorus');
   for (const [width, height] of [
     [320, 568],
     [390, 844],
@@ -426,7 +449,10 @@ async function exercise(browser, base) {
     .waitFor();
   await press('#flight');
   await coast.waitForSelector('#steer');
-  await coast.waitForTimeout(2350);
+  await coast
+    .locator('#tip')
+    .filter({ hasText: /compass/ })
+    .waitFor();
   await shot('compass');
   const joy = await coast.locator('#steer').boundingBox();
   await coast.mouse.move(joy.x + joy.width * 0.5, joy.y + joy.height * 0.5);
@@ -462,6 +488,26 @@ async function exercise(browser, base) {
   const skyBefore = new URL(coast.url()).hash;
   await press('#return');
   await coast.waitForSelector('#walk');
+  for (const [width, height] of [
+    [390, 844],
+    [1366, 816],
+    [390, 844],
+  ]) {
+    await coast.setViewportSize({ width, height });
+    await coast.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+        ),
+    );
+    assert.equal(await coast.locator('header').count(), 1);
+    const bar = await coast.locator('#trail').boundingBox();
+    assert.ok(bar && bar.y + bar.height <= height && bar.x >= 0 && bar.x + bar.width <= width);
+    assert.equal(new URL(coast.url()).hash, skyBefore);
+    await shot('return-' + width);
+  }
   await press('#walk');
   await coast.waitForSelector('#copy');
   assert.equal(new URL(coast.url()).hash, skyBefore);
