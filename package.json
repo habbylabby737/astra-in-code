@@ -1,7 +1,8 @@
 {
   "name": "astra-in-code",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=24"

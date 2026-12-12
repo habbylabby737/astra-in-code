@@ -2,9 +2,9 @@
 
 **How do you say goodbye in three notes?**
 
-[Watch and take over the camera](https://astra-in-code.jesus-is-god.chatgpt.site/) · [Portrait Studio](https://astra-in-code.jesus-is-god.chatgpt.site/studio.html) · [Download both HD editions](https://github.com/habbylabby737/astra-in-code/releases/tag/v3.1.0) · [Source ZIP](https://github.com/habbylabby737/astra-in-code/archive/refs/heads/main.zip)
+[Watch and take over the camera](https://astra-in-code.jesus-is-god.chatgpt.site/) · [Portrait Studio](https://astra-in-code.jesus-is-god.chatgpt.site/studio.html) · [Download both HD editions](https://github.com/habbylabby737/astra-in-code/releases/tag/v3.1.1) · [Source ZIP](https://github.com/habbylabby737/astra-in-code/archive/refs/heads/main.zip) · [MIT License](LICENSE)
 
-**[Download the complete edition](https://github.com/habbylabby737/astra-in-code/releases/download/v3.1.0/Astra-6.3-Complete.zip)** · [Soundtrack and stems](https://github.com/habbylabby737/astra-in-code/releases/download/v3.1.0/Astra-Soundtrack.zip) · [Storyboard, walkthrough and production notes](extras/README.md)
+**[Download the complete edition](https://github.com/habbylabby737/astra-in-code/releases/download/v3.1.1/Astra-6.3-Complete.zip)** · [Soundtrack and stems](https://github.com/habbylabby737/astra-in-code/releases/download/v3.1.1/Astra-Soundtrack.zip) · [Storyboard, walkthrough and production notes](extras/README.md)
 
 [![An enormous, luminous whale crosses the lighthouse at first light. Play The Fourth Note.](studio.jpg)](https://astra-in-code.jesus-is-god.chatgpt.site/)
 
@@ -43,7 +43,7 @@ Brightness and local contrast keep detail in shadow while a separate depth map s
 
 At 30 fps the master runs **1,890 frames**. From frame **1,335** at 44.50 seconds to frame **1,524** at 50.80 seconds the transformation takes **189 frame intervals**, exactly **6.3 seconds**. Metal dispatches **6,300,000 particle IDs**. Of those, 3,520,000 sample the head. The rest include corneas, teeth, hair, orbital trails and stars. Some points sit behind others or outside the camera.
 
-The browser uses the same Three.js geometry, shaders and camera cues as the master. It uses the small movie for audio, the pre-rendered Metal sequence and fallback playback. The final camera move settles at the same coordinates and simulation time where exploration begins. To see the whole film at full resolution, use the [1080p master](https://github.com/habbylabby737/astra-in-code/releases/download/v3.1.0/Astra-6.3.mp4).
+The browser uses the same Three.js geometry, shaders and camera cues as the master. It uses the small movie for audio, the pre-rendered Metal sequence and fallback playback. The final camera move settles at the same coordinates and simulation time where exploration begins. To see the whole film at full resolution, use the [1080p master](https://github.com/habbylabby737/astra-in-code/releases/download/v3.1.1/Astra-6.3.mp4).
 
 ## Inside the download
 
@@ -84,6 +84,12 @@ npm test
 The last check needs a successful browser export. It decodes all 189 frames of the 720 × 900 portrait and verifies matching 6.3-second video and stereo audio. The browser test covers the handoff, lamp targets on portrait and landscape screens, separate phrases, the whale’s interrupted reply, a second ending in harmony, tower recording, flight, gifting, trips to Studio and back, keyboard input, reduced motion, delayed loading, no-WebGL playback, photo export and requests during personalization. `npm run engine` rebundles the pinned Three.js module.
 
 [Reference hashes](SHA256SUMS) cover the released movies, score, point buffers, mesh and raw master frames. The rate-limited social encode can vary between runs even with the same master. Different GPUs, browsers and encoders can also produce different bytes. `node hosting/build.mjs` constructs the Sites Worker and checks the response bytes and headers, missing-page route and movie ranges. Keep `robots.txt`, the initial HTML robots metadata and site-wide `X-Robots-Tag` in the build. These crawler directives are voluntary.
+
+## License
+
+The original source code and accompanying documentation are available under the [MIT License](LICENSE). You can use, modify and redistribute the software, including commercially. Keep the copyright and permission notices with copies or substantial portions of the software.
+
+The MIT license covers the code that makes the film, score and interactive world. The finished film, recordings, stills and other media are outside that grant. Third-party components retain their own licenses, listed below.
 
 ### Inputs and credits
 
