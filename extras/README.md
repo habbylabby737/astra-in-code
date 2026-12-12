@@ -1,6 +1,6 @@
 # The Fourth Note · Inside the film
 
-[Play the short](https://astra-in-code.jesus-is-god.chatgpt.site/) · [Complete edition](https://github.com/habbylabby737/astra-in-code/releases/download/v3.1.1/Astra-6.3-Complete.zip) · [Soundtrack and stems](https://github.com/habbylabby737/astra-in-code/releases/download/v3.1.1/Astra-Soundtrack.zip)
+[Play the short](https://astra-in-code.jesus-is-god.chatgpt.site/) · [Complete edition](https://github.com/habbylabby737/astra-in-code/releases/latest/download/Astra-6.3-Complete.zip) · [Soundtrack and stems](https://github.com/habbylabby737/astra-in-code/releases/latest/download/Astra-Soundtrack.zip)
 
 **Listen for the fourth note twice.** The first time, at about 17 seconds, the keeper starts talking over it. Watch the blue light in the fourth lamp. When the tower goes quiet, the answer finally gets through.
 
