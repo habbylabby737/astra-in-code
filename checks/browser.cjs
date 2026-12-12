@@ -55,6 +55,7 @@ async function exercise(browser, base) {
   await see('opening');
   await wait('walk');
   await see('world');
+  const walkStart = await p.locator('#walk').boundingBox();
   const lamp = p.locator('#instrument button');
   await p.keyboard.press('1');
   await p.locator('#tip').filter({ hasText: /Whale/ }).waitFor();
@@ -84,6 +85,11 @@ async function exercise(browser, base) {
     .locator('#tip')
     .filter({ hasText: /whale added/ })
     .waitFor();
+  const walkEnd = await p.locator('#walk').boundingBox();
+  assert.ok(
+    Math.abs(walkEnd.x - walkStart.x) < 1 && Math.abs(walkEnd.width - walkStart.width) < 1,
+    'Walk target moved during a reply',
+  );
   await click('music');
   assert.equal(await p.locator('#music').getAttribute('aria-pressed'), 'false');
   await click('walk');
@@ -419,6 +425,10 @@ async function exercise(browser, base) {
       ),
     /1.*2.*3.*4/,
   );
+  await coast
+    .locator('#tip')
+    .filter({ hasText: /whale added/ })
+    .waitFor();
   await coast.waitForSelector('#ascend');
   await press('#ascend');
   await coast.waitForSelector('#signal');
@@ -432,6 +442,12 @@ async function exercise(browser, base) {
   await coast.setViewportSize({ width: 1280, height: 800 });
   await coast.waitForTimeout(670);
   await shot('gallery');
+  await coast.mouse.move(1033, 180);
+  await coast.mouse.down();
+  await coast.mouse.move(96, 698, { steps: 8 });
+  await coast.mouse.up();
+  await coast.waitForTimeout(185);
+  await shot('gallery-turn');
   await coast.setViewportSize({ width: 320, height: 568 });
   await coast.waitForTimeout(510);
   await shot('tiny-tower');

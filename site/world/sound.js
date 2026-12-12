@@ -329,38 +329,58 @@ export function orchestra() {
       osc.stop(now + span + 0.01);
     }
   }
-  function stepSound(x, onStone) {
+  function stepSound(x, wet) {
     if (!ctx || !enabled) return;
     const t = ctx.currentTime;
     if (t - lastStep < 0.24) return;
     lastStep = t;
-    const weight = (x < 0 ? 0.94 : 1.09) + 0.23 * noise(),
-      heel = t + 0.019 + 0.015 * noise();
-    contact(t, 144 + 27 * noise(), 1.89, x, 0.62 * weight, 0.019, 0.314, 'lowpass');
-    contact(heel, 395 + 113 * noise(), 0.82, x, 0.114 * weight, 0.017, 0.208);
-    if (onStone) {
+    const stone = 1 - wet;
+    const weight = (x < 0 ? 0.91 : 1.03) + 0.19 * noise();
+    const roll = 0.086 + 0.032 * noise();
+    // The heel plants first. Submerged slabs lose their hard attack.
+    contact(
+      t,
+      105 + 47 * stone + 27 * noise(),
+      1.52,
+      x,
+      (0.19 + 0.36 * stone) * weight,
+      0.012 + 0.027 * wet,
+      0.26 + 0.13 * wet,
+      'lowpass',
+    );
+    if (stone > 0.035) {
+      const solid = weight * stone;
+      contact(t + 0.016, 360 + 103 * noise(), 0.86, x, 0.118 * solid, 0.01, 0.16);
       contact(
-        heel + 0.071 + 0.024 * noise(),
-        1190 + 220 * noise(),
-        1.1,
+        t + roll,
+        762 + 224 * noise(),
+        0.91,
         x,
-        0.032 * weight,
-        0.017,
-        0.232,
+        (0.052 + 0.024 * noise()) * solid,
+        0.019,
+        0.235,
       );
-      contact(heel + 0.106, 783, 0.9, x, 0.054, 0.023, 0.278);
-    } else {
-      contact(heel, 731, 0.49, x, 0.125 * weight, 0.051, 0.647);
-      for (let i = 0; i < 5; i++)
+      if (noise() > 0.04)
+        contact(t + roll + 0.036, 1560 + 360 * noise(), 1.15, x, 0.024 * solid, 0.031, 0.187);
+    }
+    if (wet > 0.04) {
+      // Water parts round the toe, then trickles back into the print.
+      const mass = wet * weight;
+      contact(t + 0.012, 415 + 97 * noise(), 0.57, x, 0.172 * mass, 0.029, 0.483);
+      contact(t + roll, 1280 + 413 * noise(), 0.48, x, 0.078 * mass, 0.05, 0.54 + 0.098 * noise());
+      const count = 2 + Math.floor(4 * wet + noise());
+      for (let i = 0; i < count; i++) {
+        const delay = 0.084 + 0.14 * (1 + noise());
         contact(
-          heel + 0.084 + 0.058 * noise(),
-          2386 + 810 * noise(),
-          2.8,
-          x + 0.15 * noise(),
-          0.041 * weight,
-          0.014,
-          0.32,
+          t + delay,
+          2510 + 1100 * noise(),
+          2.2,
+          x + 0.14 * noise(),
+          0.044 * mass * (1.27 - 2 * delay),
+          0.006 + 0.004 * noise(),
+          0.134 + 0.076 * noise(),
         );
+      }
     }
   }
   // Near the animal the air opens onto a resonant throat and a soft

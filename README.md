@@ -15,7 +15,7 @@ An independent short for the [GPT‑6.3 Astra debut](https://openai.com/index/in
 1. Play the film with sound, or follow the captions. After 63 seconds the camera is yours. Tap the glass lamps or play **1 2 3** on a keyboard. Then wait. Try interrupting the reply once. Then listen all the way through. Play just the extra note back and wait for the light to go out.
 2. Choose **Walk through the ring**, or walk with **WASD** or the arrows. Drag to look around. Tap a spot to walk there. Tap a whale to fly with it. Steer with the movement keys or the touch compass. Each whale carries a note of your melody. Tap a different whale or press **1–5** to follow it. Tap the sky or press **R** to follow again.
 3. At the tree, choose **Write in the sky**. Your last phrase travels with you, up to eight notes. Choose **Add reply** if there’s room for the note the whale added. Keep the melody, edit it, or clear it to let a word play itself. Choose **Light the sky**. Save a clean view with the camera or copy a link to send someone their own sky.
-4. Tap the lighthouse or press **T** to take the watch. Send your melody out to sea. To replace it, tap the water or play **1–8** from the gallery. Choose **Send melody** to hear it come back.
+4. Tap the lighthouse or press **T** to take the watch. Drag to move around the gallery. Send your melody out to sea. To replace it, tap the water or play **1–8** from the gallery. Choose **Send melody** to hear it come back.
 
 [Open a sky and turn on sound](https://astra-in-code.jesus-is-god.chatgpt.site/#sky=Hello&notes=0123&beat=860.1020.1490). The word, pitches and short intervals between taps travel in the link after the `#`. Anyone with that link can read the word. You can visit Studio and return with your melody intact. The site has no account or upload endpoint.
 
@@ -75,7 +75,7 @@ npm test
 
 The last check needs a successful browser export. It decodes all 189 frames of the 720 × 900 portrait and verifies matching 6.3-second video and stereo audio. The browser test covers the handoff, lamp targets on portrait and landscape screens, separate phrases, the whale’s interrupted reply, a second ending in harmony, tower recording, flight, gifting, trips to Studio and back, keyboard input, reduced motion, delayed loading, no-WebGL playback, photo export and requests during personalization. `npm run engine` rebundles the pinned Three.js module.
 
-[Reference hashes](SHA256SUMS) cover the released movies, score, point buffers, mesh and raw master frames. Different GPUs, browser versions and encoders can produce different bytes. `node hosting/build.mjs` constructs the Sites Worker and checks the response bytes and headers, missing-page route and movie ranges. Keep `robots.txt`, the initial HTML robots metadata and site-wide `X-Robots-Tag` in the build. These crawler directives are voluntary.
+[Reference hashes](SHA256SUMS) cover the released movies, score, point buffers, mesh and raw master frames. The rate-limited social encode can vary between runs even with the same master. Different GPUs, browsers and encoders can also produce different bytes. `node hosting/build.mjs` constructs the Sites Worker and checks the response bytes and headers, missing-page route and movie ranges. Keep `robots.txt`, the initial HTML robots metadata and site-wide `X-Robots-Tag` in the build. These crawler directives are voluntary.
 
 ### Inputs and credits
 

@@ -157,7 +157,7 @@ function leaveGallery() {
   outgoing = [];
   responding = false;
   waterKeyAt = -9;
-  $body.classList.remove('in-gallery');
+  $body.classList.remove('in-gallery', 'listening');
   if (lens) lens.u.powered.value = 1;
 }
 function climb() {
@@ -823,8 +823,10 @@ function display() {
     moving ? 'Stop walking' : island ? 'Walk to tree' : 'Walk through the ring',
     moving ? 'Stop' : 'Walk',
   );
-  flight.hidden = busy || moving || (!air && !gallery && !canWrite && !(atDesk && responded));
-  ascend.hidden = busy || !atDesk || !responded;
+  flight.hidden = busy || moving || (!air && !gallery && !canWrite && !atDesk);
+  // Revealing travel options beneath a stationary pointer used to redirect
+  // the next tap. Keep the shortcuts in place from the first frame.
+  ascend.hidden = busy || !atDesk;
   pod.hidden = !air;
   label(ascend, 'Climb tower', 'Tower', compact.matches);
   label(
@@ -903,6 +905,7 @@ function display() {
   }
   if (tip.textContent !== msg) tip.textContent = msg;
   $body.classList.toggle('at-station', atDesk);
+  $body.classList.toggle('listening', atDesk && !!gathering);
   keysPlayed.classList.toggle('invite', first && atDesk);
   walk.classList.toggle('quiet', atDesk && !responded);
   placeButtons();
@@ -1402,6 +1405,13 @@ function update(dt, still) {
       tr.done();
     }
   } else if (gallery) {
+    // Walk the circular gallery with each turn so the lantern stays
+    // beside the viewer and the sea stays in reach of the instrument.
+    pitch = limit(pitch, -0.8, 0.85);
+    const around = yaw - 0.154;
+    const radius = 1.34 + 0.21 * ease((abs(pitch) - 0.09) / 0.55);
+    x = TX + radius * cos(around) - 0.11 * sin(around);
+    z = TZ + radius * sin(around) + 0.11 * cos(around);
     while (outgoing.length && now >= outgoing[0].at) {
       const beat = outgoing.shift();
       broadcast(beat.key, beat.reply, beat.final);
@@ -1515,13 +1525,17 @@ function update(dt, still) {
       snd.crossing();
     }
     foot += advanced;
-    const pace = 2.16 + 0.131 * sin(stride * 2.47) + 0.066 * sin(stride * 3.1);
+    const pace =
+      2.16 + 0.14 * sin(stride * 2.47) + 0.098 * sin(stride * 0.81) + 0.072 * cos(stride * 3.1);
     if (foot > pace) {
       foot -= pace;
       stride++;
       const side = stride % 2 === 0 ? 0.21 : -0.21;
-      ripple(x + side, z, 0.93);
-      snd.stepSound(side, abs(x - route(z)) < 1.07);
+      const sx = x + side * cos(yaw),
+        sz = z + side * sin(yaw);
+      const wet = lens.wetness(sx, sz, clock);
+      ripple(sx, sz, 0.61 + 0.49 * wet);
+      snd.stepSound(side, wet);
     }
     y = mix(y, 1.805 + (still ? 0 : 0.036 * sin((foot * tau) / pace) * limit(advanced * 7.5)), k);
     roll *= 1 - k;

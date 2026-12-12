@@ -592,7 +592,8 @@ export function land(scene, uniforms) {
       if (i % 6 === 0) lamp(px, py, pz, 0.33);
     }
   }
-  // Low stone footpath catching the light.
+  // The footstep mix samples the same low slabs that catch the light.
+  const paving = [];
   for (let j = 0; j < 63; j++) {
     let z = 17 - j * 0.97,
       x = route(z);
@@ -605,6 +606,7 @@ export function land(scene, uniforms) {
     let path = new T.Shape(),
       hw = w * 0.5,
       hd = depth * 0.5;
+    paving.push({ x, z, hw, hd, top: y + 0.006, c: cos(angle), s: sin(angle) });
     path.moveTo(-hw + 0.1, -hd);
     path.lineTo(hw - 0.14, -hd + 0.032);
     path.lineTo(hw, -hd + 0.116);
@@ -716,7 +718,27 @@ export function land(scene, uniforms) {
     }),
   );
   scene.add(m);
-  return lights;
+  // Sample the shoe's contact patch across the bevel. Water covers
+  // the lower stones, and the path beyond the ring has gaps.
+  function wetness(x, z, t) {
+    const tide =
+      0.012 + 0.016 * sin(0.94 * t + 0.38 * z) + 0.009 * sin(1.34 * t - 0.72 * x + 0.52 * z);
+    let dry = 0;
+    for (const slab of paving) {
+      const dz = z - slab.z;
+      if (abs(dz) > 1) continue;
+      const dx = x - slab.x;
+      const edge = min(
+        slab.hw - abs(slab.c * dx - slab.s * dz),
+        slab.hd - abs(slab.s * dx + slab.c * dz),
+      );
+      const sole = min(1, max(0, (edge + 0.148) / 0.195));
+      const height = min(1, max(0, (slab.top - tide + 0.023) / 0.067));
+      dry = max(dry, sole * height);
+    }
+    return 1 - dry;
+  }
+  return { lights, wetness };
 }
 
 export function glow(scene, uniforms, lights) {

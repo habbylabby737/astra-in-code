@@ -73,7 +73,7 @@ export function world(canvas, offline = false) {
   );
   water.rotation.x = -Math.PI / 2;
   scene.add(water);
-  const lights = land(scene, u);
+  const { lights, wetness } = land(scene, u);
   station(scene, u);
   glow(scene, u, lights);
   meadow(scene, u);
@@ -117,6 +117,7 @@ export function world(canvas, offline = false) {
     draw,
     resize,
     tree,
+    wetness,
     whales,
     u,
     renderer,
